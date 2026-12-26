@@ -124,6 +124,41 @@ export const ApiPerms = {
     Delete: 'DELETE:/api/blog/record/{id}',
   },
 
+  // --- 🏁 里程碑管理（三期）---
+  Milestone: {
+    GetAdminPage: 'GET:/api/blog/milestone/admin/page',
+    Add: 'POST:/api/blog/milestone',
+    Edit: 'PUT:/api/blog/milestone/{id}',
+    Delete: 'DELETE:/api/blog/milestone/{id}',
+  },
+
+  // --- 📄 静态页管理（三期，about/equipment 预置 slug）---
+  StaticPage: {
+    GetAdminPage: 'GET:/api/blog/static-page/admin/page',
+    GetAdminDetail: 'GET:/api/blog/static-page/admin/{id}',
+    Add: 'POST:/api/blog/static-page',
+    Edit: 'PUT:/api/blog/static-page/{id}',
+    Delete: 'DELETE:/api/blog/static-page/{id}',
+  },
+
+  // --- 🖼️ 相册管理（三期）---
+  Album: {
+    GetAdminPage: 'GET:/api/blog/album/admin/page',
+    Add: 'POST:/api/blog/album',
+    Edit: 'PUT:/api/blog/album/{id}',
+    Delete: 'DELETE:/api/blog/album/{id}',
+    GetPhotos: 'GET:/api/blog/album/{id}/photos',
+    PhotoAdd: 'POST:/api/blog/album/photo',
+    PhotoEdit: 'PUT:/api/blog/album/photo/{id}',
+    PhotoDelete: 'DELETE:/api/blog/album/photo/{id}',
+  },
+
+  // --- 🐟 鱼塘聚合（三期）---
+  Fishpond: {
+    GetPage: 'GET:/api/blog/fishpond/page',
+    Refresh: 'POST:/api/blog/fishpond/refresh',
+  },
+
   // --- ⚙️ Consul 配置中心 ---
   ConsulConfig: {
     Get: 'GET:/api/consul/config',

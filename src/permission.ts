@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus';
 import { useUserStore } from '@/store/modules/user';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useTabsStore } from '@/store/modules/tabs';
+import { setSeo } from '@/utils/seo';
 
 // NProgress 配置
 NProgress.configure({ showSpinner: false });
@@ -18,8 +19,16 @@ const isPublicPortal = (path: string) => {
   if (path.startsWith('/article/')) return true;
   if (path.startsWith('/search')) return true;
   if (path === '/archives') return true;
-  if (path === '/links') return true;
+  if (path === '/tags') return true;
+  if (path === '/friend') return true;
+  if (path === '/wall') return true;
+  if (path === '/record') return true;
   if (path === '/about') return true;
+  // 三期公开页：鱼塘 / 里程碑 / 静态页（如 /page/equipment）/ 相册（含详情）
+  if (path === '/fishpond') return true;
+  if (path === '/milestone') return true;
+  if (path.startsWith('/page/')) return true;
+  if (path === '/album' || path.startsWith('/album/')) return true;
   return false;
 };
 
@@ -112,8 +121,16 @@ router.afterEach((to) => {
   // 结束进度条
   NProgress.done();
 
-  // 🌟 补充 3：动态设置浏览器标签页的标题
-  if (to.meta && to.meta.title) {
+  // 🌟 补充 3：动态设置浏览器标签页的标题与 SEO meta
+  // 门户页（meta 带 description）走统一 setSeo：title/meta/OG/canonical 一并更新，
+  // 首页只显示站点名；文章页随后用文章标题/摘要/封面覆盖。后台/登录保持旧标题格式。
+  if (to.meta && to.meta.description) {
+    setSeo({
+      title: to.name === 'Home' ? '' : (to.meta.title as string),
+      description: to.meta.description as string,
+      path: to.path,
+    });
+  } else if (to.meta && to.meta.title) {
     document.title = `${to.meta.title} - ${defaultTitle}`;
   } else {
     document.title = defaultTitle;

@@ -14,29 +14,36 @@
           <el-button link type="info" size="small" @click="clearAllFilters">清除全部</el-button>
         </div>
 
-        <div class="article-stream">
-          <!-- 骨架屏 -->
+        <div class="article-stream" :aria-busy="loading">
+          <!-- 骨架屏：封面占位与真实卡片同比例，避免加载后布局抖动 -->
           <template v-if="loading">
-            <div v-for="n in 3" :key="'skel'+n" class="article-card skeleton-card">
-              <div class="card-cover"><el-skeleton animated><template #template><div style="width:100%;height:160px;background:#f0f2f5" /></template></el-skeleton></div>
+            <div v-for="n in 3" :key="'skel'+n" class="article-card skeleton-card" aria-hidden="true">
+              <div class="card-cover skeleton-cover" />
               <div class="card-body">
                 <el-skeleton animated :rows="3" />
               </div>
             </div>
           </template>
 
-          <el-empty v-if="articles.length === 0 && !loading" description="暂无文章" />
+          <el-empty v-else-if="articles.length === 0" description="暂无文章" />
 
+          <template v-else>
           <article
-            v-for="item in articles"
+            v-for="(item, index) in articles"
             :key="item.id"
             class="article-card"
             @click="goToDetail(item.id)"
           >
             <div class="card-cover" v-if="item.coverUrl">
-              <el-image :src="item.coverUrl" fit="cover" lazy>
-                <template #placeholder><div class="img-placeholder" /></template>
-              </el-image>
+              <!-- 首图在首屏内 eager，其余原生懒加载；容器固定比例占位，图片加载/失败都不改变布局 -->
+              <img
+                class="cover-img"
+                :src="item.coverUrl"
+                :alt="item.title || ''"
+                :loading="index === 0 ? 'eager' : 'lazy'"
+                decoding="async"
+                @error="onCoverError"
+              />
             </div>
 
             <div class="card-body" :class="{ 'no-cover': !item.coverUrl }">
@@ -69,8 +76,9 @@
               </div>
             </div>
           </article>
+          </template>
 
-          <div class="pagination-wrapper" v-if="total > 0">
+          <div class="pagination-wrapper" v-if="total > 0 && !loading">
             <el-pagination
               v-model:current-page="queryParams.pageIndex"
               :page-size="queryParams.pageSize"
@@ -96,13 +104,14 @@
             <p class="profile-bio">{{ siteStore.authorBio }}</p>
             <div class="profile-stats">
               <div class="stat-box">
-                <span class="stat-num">{{ total }}</span>
+                <span class="stat-num">{{ siteArticleTotal || total }}</span>
                 <span class="stat-lbl">文章</span>
               </div>
               <div class="stat-divider" />
               <div class="stat-box">
-                <span class="stat-num">{{ totalViews }}</span>
-                <span class="stat-lbl">阅读</span>
+                <!-- 无全站阅读量接口，此为当前页文章阅读量之和，如实标注 -->
+                <span class="stat-num">{{ formatCount(totalViews) }}</span>
+                <span class="stat-lbl">本页阅读</span>
               </div>
             </div>
             <div class="profile-links" v-if="siteStore.socialLinks.length > 0">
@@ -185,13 +194,37 @@
                 v-for="item in latestComments"
                 :key="item.id"
                 class="widget-list-item comment-item-widget"
-                @click="goToDetail(item.articleId!)"
+                @click="item.articleId && goToDetail(item.articleId)" 
               >
                 <div class="comment-widget-header">
                   <el-avatar :size="22" :src="`https://api.dicebear.com/7.x/identicon/svg?seed=${item.nickName}`" class="comment-widget-avatar" />
                   <span class="comment-widget-name">{{ item.nickName }}</span>
                 </div>
                 <span class="widget-title comment-widget-text">{{ item.content?.slice(0, 50) }}{{ item.content?.length > 50 ? '...' : '' }}</span>
+              </li>
+            </ul>
+          </el-card>
+
+          <!-- 站点信息：仅展示接口/store 能拿到的真实统计，拿不到的行不显示 -->
+          <el-card class="sidebar-card" shadow="hover" v-if="hasSiteInfo">
+            <template #header>
+              <div class="card-header"><el-icon><DataAnalysis /></el-icon><span>站点信息</span></div>
+            </template>
+            <ul class="site-info-list">
+              <li v-if="siteArticleTotal > 0">
+                <span>文章总数</span><span class="site-info-value">{{ siteArticleTotal }}</span>
+              </li>
+              <li v-if="categories.length > 0">
+                <span>分类数</span><span class="site-info-value">{{ categories.length }}</span>
+              </li>
+              <li v-if="tagTotal > 0">
+                <span>标签数</span><span class="site-info-value">{{ tagTotal }}</span>
+              </li>
+              <li v-if="siteStore.runtimeDays > 0">
+                <span>运行天数</span><span class="site-info-value">{{ siteStore.runtimeDays }} 天</span>
+              </li>
+              <li v-if="siteStore.icpNumber">
+                <span>备案号</span><span class="site-info-value">{{ siteStore.icpNumber }}</span>
               </li>
             </ul>
           </el-card>
@@ -204,13 +237,14 @@
 <script setup lang="ts">
 defineOptions({ name: 'PortalHome' });
 
-import { ref, reactive, onMounted, computed } from 'vue';
-import { useRouter } from 'vue-router';
-import { Calendar, Folder, FolderOpened, PriceTag, View, ChatDotSquare, MagicStick } from '@element-plus/icons-vue';
+import { ref, reactive, onMounted, computed, watch } from 'vue';
+import { useRouter, useRoute } from 'vue-router';
+import { Calendar, Folder, FolderOpened, PriceTag, View, ChatDotSquare, MagicStick, DataAnalysis } from '@element-plus/icons-vue'; 
 import { getPublicArticles, getPublicCategories, getPublicTags, getLatestComments, getRandomArticles } from '@/api/portal';
 import { useSiteStore } from '@/store/modules/site';
 
 const router = useRouter();
+const route = useRoute();
 const siteStore = useSiteStore();
 
 const loading = ref(false);
@@ -222,6 +256,9 @@ const randomArticles = ref<any[]>([]);
 const latestComments = ref<any[]>([]);
 const currentCategoryName = ref('');
 const currentTagName = ref('');
+// 站点信息用：未筛选时的文章总数（筛选后 total 会变，不能拿来当全站统计）
+const siteArticleTotal = ref(0);
+const tagTotal = ref(0); 
 
 const queryParams = reactive({
   pageIndex: 1,
@@ -234,12 +271,23 @@ const totalViews = computed(() =>
   articles.value.reduce((sum, a) => sum + (a.viewCount || 0), 0),
 );
 
+const hasSiteInfo = computed(() =>
+  siteArticleTotal.value > 0 || categories.value.length > 0 || tagTotal.value > 0
+  || siteStore.runtimeDays > 0 || !!siteStore.icpNumber,
+);
+
+// 封面加载失败时隐藏破图，保留固定比例占位背景，不引发布局抖动
+const onCoverError = (e: Event) => {
+  (e.target as HTMLImageElement).style.display = 'none';
+}; 
+
 const fetchArticles = async () => {
   loading.value = true;
   try {
     const res = await getPublicArticles(queryParams);
     articles.value = res.data?.data || res.data || [];
     total.value = res.data?.totalCount || res?.totalCount || 0;
+    if (!queryParams.categoryId && !queryParams.tagId) siteArticleTotal.value = total.value; 
   } catch {
     articles.value = [];
     total.value = 0;
@@ -278,12 +326,35 @@ const goToDetail = (id: string) => router.push(`/article/${id}`);
 const formatDate = (d: string) => { if (!d) return ''; const dt = new Date(d); return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`; };
 const formatCount = (n: number) => { if (n >= 10000) return (n / 10000).toFixed(1) + 'w'; if (n >= 1000) return (n / 1000).toFixed(1) + 'k'; return String(n); };
 
+// 深链筛选：标签墙 / 统计归档页点击后以 ?tagId=&tagName= / ?categoryId=&categoryName= 进入
+const applyRouteQuery = () => {
+  const q = route.query;
+  queryParams.categoryId = typeof q.categoryId === 'string' && q.categoryId ? q.categoryId : null;
+  queryParams.tagId = typeof q.tagId === 'string' && q.tagId ? q.tagId : null;
+  currentCategoryName.value = typeof q.categoryName === 'string' ? q.categoryName : '';
+  currentTagName.value = typeof q.tagName === 'string' ? q.tagName : '';
+  queryParams.pageIndex = 1;
+};
+
+// 已在首页时再次通过标签/分类深链进入（query 变化）也要刷新列表
+watch(
+  () => [route.query.categoryId, route.query.tagId],
+  () => {
+    if (route.path !== '/') return;
+    applyRouteQuery();
+    fetchArticles();
+  },
+);
+
 onMounted(async () => {
+  applyRouteQuery();
   fetchArticles();
   try {
     const [catRes, tagRes] = await Promise.all([getPublicCategories(), getPublicTags()]);
     categories.value = catRes.data?.data || catRes.data || [];
     tags.value = tagRes.data?.data || tagRes.data || [];
+    // 标签接口为分页拉取，优先用接口返回的总数，拿不到再用已拉取条数
+    tagTotal.value = tagRes.data?.totalCount || tagRes?.totalCount || tags.value.length; 
   } catch { /* */ }
   // 随机推荐 & 最新评论
   try {
@@ -300,7 +371,7 @@ onMounted(async () => {
 /* Filter bar */
 .filter-status-bar { background: #fff; padding: 10px 16px; border-radius: 8px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: #86909c; border: 1px solid #f0f0f0; }
 
-/* ====== 文章卡片 — 仿 liuyuyang.net 风格 ====== */
+/* ====== 文章卡片 ====== */ 
 .article-stream { display: flex; flex-direction: column; gap: 16px; }
 .article-card {
   display: flex; background: #fff; border-radius: 10px; overflow: hidden;
@@ -310,12 +381,22 @@ onMounted(async () => {
 .article-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,.06); }
 .article-card:hover .card-title { color: #1e80ff; }
 
+/* 封面统一 3:2 比例占位（与原 240x160 一致），图片绝对定位填充，加载前后不改变卡片高度 */
 .card-cover {
-  width: 240px; min-height: 160px; flex-shrink: 0; overflow: hidden; background: #f5f6f8;
+  position: relative; width: 240px; aspect-ratio: 3 / 2; 
+  flex-shrink: 0; overflow: hidden;
+  background: linear-gradient(135deg, #f0f2f5 25%, #e8eaed 50%, #f0f2f5 75%);
 }
-.card-cover .el-image { width: 100%; height: 100%; transition: transform .4s; }
-.article-card:hover .card-cover .el-image { transform: scale(1.04); }
-.img-placeholder { width: 100%; height: 100%; background: linear-gradient(135deg, #f0f2f5 25%, #e8eaed 50%, #f0f2f5 75%); }
+.cover-img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; display: block; transition: transform .4s;
+}
+.article-card:hover .cover-img { transform: scale(1.04); }
+/* 骨架封面与真实封面同尺寸同比例 */
+.skeleton-card { cursor: default; }
+.skeleton-card:hover { transform: none; box-shadow: none; }
+.skeleton-cover { animation: skeleton-pulse 1.4s ease-in-out infinite; }
+@keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } } 
 
 .card-body { flex: 1; padding: 18px 20px; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
 .card-body.no-cover { padding-left: 24px; }
@@ -389,10 +470,27 @@ onMounted(async () => {
 .comment-widget-text { color: #86909c !important; font-size: 12px !important; }
 .comment-widget-text:hover { color: #1e80ff !important; }
 
+/* 站点信息 */
+.site-info-list { list-style: none; padding: 0; margin: 0; }
+.site-info-list li {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 4px; font-size: 13px; color: #86909c;
+  border-bottom: 1px solid #f5f6f8;
+}
+.site-info-list li:last-child { border-bottom: none; }
+.site-info-value { color: #1d2129; font-weight: 600; } 
+
 @media (max-width: 768px) {
   .article-card { flex-direction: column; }
-  .card-cover { width: 100%; height: 200px; }
+  /* 移动端封面全宽统一 16:9，不再用固定高度 */
+  .card-cover { width: 100%; aspect-ratio: 16 / 9; }
   .card-body { padding: 14px 16px; }
   .card-title { font-size: 16px; }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .article-card, .cover-img, .cloud-tag { transition: none; }
+  .article-card:hover, .article-card:hover .cover-img, .cloud-tag:hover { transform: none; }
+  .skeleton-cover { animation: none; }
+} 
 </style>

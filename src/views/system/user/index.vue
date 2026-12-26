@@ -152,9 +152,9 @@ import { ApiPerms } from '@/constants/api-permissions';
 
 // --- 列表查询状态 ---
 const loading = ref(false);
-const userList = ref([]);
+const userList = ref<any[]>([]);
 const total = ref(0);
-const multipleSelection = ref([]);
+const multipleSelection = ref<any[]>([]);
 
 const queryParams = ref({
   pageIndex: 1,

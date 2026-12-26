@@ -28,7 +28,7 @@ export const auth: Directive = {
 
       // 如果没有权限，直接从 DOM 树上无情抹除该节点
       if (!hasPermission) {
-        el.parentNode && el.parentNode.removeChild(el);
+        if (el.parentNode) el.parentNode.removeChild(el);
       }
     } else {
       throw new Error(`请正确配置权限标识，例如: v-auth="['system:user:delete']"`);

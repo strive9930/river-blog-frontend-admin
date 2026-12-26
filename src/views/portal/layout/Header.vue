@@ -44,19 +44,12 @@
 
       <!-- 右侧操作区 -->
       <div class="header-actions">
-        <!-- 搜索框 -->
-        <div class="search-area">
-          <el-input
-            v-model="searchKeyword"
-            size="small"
-            placeholder="搜索文章..."
-            :prefix-icon="Search"
-            class="search-input"
-            clearable
-            @keyup.enter="doSearch"
-            @clear="searchKeyword = ''"
-          />
-        </div>
+        <!-- 搜索入口：打开 Ctrl/Cmd+K 命令面板 -->
+        <button type="button" class="search-trigger" :title="`搜索（${shortcutLabel}）`" @click="emit('open-search')">
+          <el-icon :size="15"><Search /></el-icon>
+          <span class="search-trigger-text">搜索文章…</span>
+          <kbd class="search-trigger-kbd">{{ shortcutLabel }}</kbd>
+        </button>
 
         <!-- RSS 链接 -->
         <a
@@ -71,7 +64,7 @@
         </a>
 
         <!-- Dark Mode 切换 -->
-        <el-button class="dark-toggle" circle size="small" @click="toggleDark">
+        <el-button class="dark-toggle" circle size="small" :title="isDark ? '切换到浅色模式' : '切换到深色模式'" :aria-label="isDark ? '切换到浅色模式' : '切换到深色模式'" @click="toggleTheme">
           <el-icon :size="16"><Moon v-if="!isDark" /><Sunny v-else /></el-icon>
         </el-button>
 
@@ -136,6 +129,9 @@ import { ArrowDown, Monitor, SwitchButton, Search, Moon, Sunny } from '@element-
 import { getPublicNavigations } from '@/api/portal';
 import { useUserStore } from '@/store/modules/user';
 import { useSiteStore } from '@/store/modules/site';
+import { isDark, toggleTheme } from './theme';
+
+const emit = defineEmits<{ (e: 'open-search'): void }>();
 
 const router = useRouter();
 const route = useRoute();
@@ -144,8 +140,9 @@ const siteStore = useSiteStore();
 
 const navList = ref<any[]>([]);
 const activeIndex = ref('');
-const searchKeyword = ref('');
 const mobileMenuOpen = ref(false);
+
+const shortcutLabel = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘K' : 'Ctrl K';
 
 // RSS Feed URL — 可通过站点配置的 socialLinks 中包含 RSS 平台来设置
 const feedUrl = computed(() => {
@@ -155,19 +152,7 @@ const feedUrl = computed(() => {
   return rss?.url || '/api/blog/seo/rss';
 });
 
-const doSearch = () => {
-  const q = searchKeyword.value.trim();
-  if (q) router.push(`/search?q=${encodeURIComponent(q)}`);
-};
-
-// Dark Mode
-const isDark = ref(localStorage.getItem('theme') === 'dark');
-const applyDark = (dark: boolean) => {
-  document.documentElement.classList.toggle('dark', dark);
-  localStorage.setItem('theme', dark ? 'dark' : 'light');
-};
-applyDark(isDark.value);
-const toggleDark = () => { isDark.value = !isDark.value; applyDark(isDark.value); };
+// 深色模式状态见 ./theme（门户作用域，首次跟随系统，手动切换后持久化）
 
 const isAdmin = computed(() =>
   userStore.roles?.some((r: string) => r.toLowerCase() === 'admin')
@@ -179,16 +164,55 @@ const displayName = computed(() =>
 
 const userAvatar = computed(() => userStore.userInfo?.avatar || '');
 
+// 统计归档 / 标签墙为二期固定入口：后台导航未配置时前端补齐，已配置则不重复添加
+// 三期入口（鱼塘/里程碑/相册/设备）归入「探索」下拉：后台已有探索菜单则补进其子项，
+// 否则前端新建探索下拉；任一入口已在后台导航任意层级配置过则不重复添加。
+const ensurePortalEntries = (list: any[]): any[] => {
+  const result = Array.isArray(list) ? [...list] : [];
+  const hasLink = (path: string) =>
+    result.some(
+      (nav) =>
+        nav.linkUrl === path ||
+        (nav.children || []).some((child: any) => child.linkUrl === path),
+    );
+  if (!hasLink('/archives')) {
+    result.push({ id: 'portal-archives', title: '归档', linkUrl: '/archives', icon: 'Calendar' });
+  }
+  if (!hasLink('/tags')) {
+    result.push({ id: 'portal-tags', title: '标签', linkUrl: '/tags', icon: 'PriceTag' });
+  }
+  const exploreEntries = [
+    { id: 'portal-fishpond', title: '鱼塘', linkUrl: '/fishpond', icon: 'Connection' },
+    { id: 'portal-milestone', title: '里程碑', linkUrl: '/milestone', icon: 'Flag' },
+    { id: 'portal-album', title: '相册', linkUrl: '/album', icon: 'Picture' },
+    { id: 'portal-equipment', title: '设备', linkUrl: '/page/equipment', icon: 'Monitor' },
+  ].filter((entry) => !hasLink(entry.linkUrl));
+  if (exploreEntries.length > 0) {
+    const exploreNav = result.find(
+      (nav) => typeof nav.title === 'string' && nav.title.includes('探索'),
+    );
+    if (exploreNav) {
+      exploreNav.children = [...(exploreNav.children || []), ...exploreEntries];
+    } else {
+      result.push({ id: 'portal-explore', title: '探索', icon: 'Compass', children: exploreEntries });
+    }
+  }
+  return result;
+};
+
 onMounted(async () => {
   try {
     const res = await getPublicNavigations();
-    navList.value = res.data;
+    navList.value = ensurePortalEntries(res.data);
   } catch {
     console.error('获取导航失败');
+    navList.value = ensurePortalEntries([]);
   }
 });
 
 const handleNavigate = (nav: any) => {
+  // 下拉父项（如「探索」）无 linkUrl：移动端点父项不跳转，只展开其子项列表
+  if (!nav.linkUrl) return;
   if (nav.linkUrl?.startsWith('http') || nav.target === '_blank') {
     window.open(nav.linkUrl, nav.target);
     return;
@@ -210,8 +234,8 @@ const handleUserCommand = (cmd: string) => {
 <style scoped>
 .portal-header {
   height: 60px;
-  background-color: #fff;
-  border-bottom: 1px solid #eaecef;
+  background-color: var(--portal-header-bg, #fff);
+  border-bottom: 1px solid var(--portal-border, #eaecef);
   position: sticky;
   top: 0;
   z-index: 100;
@@ -231,18 +255,18 @@ const handleUserCommand = (cmd: string) => {
 .mobile-toggle {
   display: none;
   cursor: pointer;
-  color: #4e5969;
+  color: var(--portal-text-secondary, #4e5969);
   padding: 4px;
   margin-right: 8px;
   border-radius: 4px;
   transition: background .2s;
 }
-.mobile-toggle:hover { background: #f0f2f5; }
+.mobile-toggle:hover { background: var(--portal-hover, #f0f2f5); }
 
 .logo {
   font-size: 22px;
   font-weight: bold;
-  color: #2c3e50;
+  color: var(--portal-text, #2c3e50);
   cursor: pointer;
   margin-right: 40px;
   white-space: nowrap;
@@ -253,7 +277,7 @@ const handleUserCommand = (cmd: string) => {
 .logo-subtitle {
   font-size: 12px;
   font-weight: 400;
-  color: #8a919f;
+  color: var(--portal-text-muted, #8a919f);
   white-space: nowrap;
 }
 
@@ -261,6 +285,7 @@ const handleUserCommand = (cmd: string) => {
 .desktop-nav {
   flex: 1;
   border-bottom: none !important;
+  background: transparent;
 }
 
 /* 右侧操作区 */
@@ -272,9 +297,33 @@ const handleUserCommand = (cmd: string) => {
   flex-shrink: 0;
 }
 
-/* 搜索 */
-.search-area { /* margin handled by header-actions gap */ }
-.search-input { width: 180px; }
+/* 搜索入口（命令面板触发器） */
+.search-trigger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 180px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--portal-border, #dcdfe6);
+  border-radius: 16px;
+  background: var(--portal-surface-muted, #f4f5f5);
+  color: var(--portal-text-muted, #8a919f);
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color .2s, background-color .25s ease, color .25s ease;
+}
+.search-trigger:hover { border-color: var(--portal-accent, #1e80ff); }
+.search-trigger-text { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; }
+.search-trigger-kbd {
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1;
+  padding: 2px 5px;
+  border: 1px solid var(--portal-border, #dcdfe6);
+  border-radius: 4px;
+  background: var(--portal-surface, #fff);
+}
 
 /* RSS 链接 */
 .rss-link {
@@ -298,11 +347,11 @@ const handleUserCommand = (cmd: string) => {
   border-radius: 20px;
   transition: background 0.2s;
 }
-.user-trigger:hover { background: #f0f2f5; }
+.user-trigger:hover { background: var(--portal-hover, #f0f2f5); }
 .user-avatar { flex-shrink: 0; }
 .user-name {
   font-size: 14px;
-  color: #303133;
+  color: var(--portal-text, #303133);
   max-width: 80px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -314,8 +363,8 @@ const handleUserCommand = (cmd: string) => {
 /* 移动端下拉导航 */
 .mobile-nav-dropdown {
   display: none;
-  background: #fff;
-  border-top: 1px solid #f0f0f0;
+  background: var(--portal-header-bg, #fff);
+  border-top: 1px solid var(--portal-border, #f0f0f0);
   box-shadow: 0 4px 12px rgba(0,0,0,.08);
   padding: 8px 0;
 }
@@ -325,15 +374,15 @@ const handleUserCommand = (cmd: string) => {
   gap: 8px;
   padding: 12px 24px;
   font-size: 15px;
-  color: #1d2129;
+  color: var(--portal-text, #1d2129);
   cursor: pointer;
   transition: background .15s;
 }
-.mobile-nav-item:hover { background: #f4f5f5; color: #1e80ff; }
+.mobile-nav-item:hover { background: var(--portal-hover, #f4f5f5); color: var(--portal-accent, #1e80ff); }
 .mobile-nav-child {
   padding-left: 48px;
   font-size: 14px;
-  color: #4e5969;
+  color: var(--portal-text-secondary, #4e5969);
 }
 
 /* 下拉过渡动画 */
@@ -350,15 +399,21 @@ const handleUserCommand = (cmd: string) => {
 /* ========== 响应式 ========== */
 @media (max-width: 900px) {
   .desktop-nav { display: none !important; }
-  .search-input { width: 130px; }
+  .search-trigger { width: 130px; }
+  .search-trigger-kbd { display: none; }
   .logo { font-size: 18px; margin-right: 0; }
   .logo-subtitle { display: none; }
   .mobile-toggle { display: flex; }
   .mobile-nav-dropdown { display: block; }
 }
 @media (max-width: 600px) {
-  .search-area { display: none; }
+  .search-trigger { width: 32px; padding: 0; justify-content: center; border-radius: 50%; }
+  .search-trigger-text { display: none; }
   .header-inner { padding: 0 12px; }
   .logo { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide-down-enter-active, .slide-down-leave-active,
+  .mobile-toggle, .search-trigger, .rss-link, .user-trigger { transition: none; }
 }
 </style>

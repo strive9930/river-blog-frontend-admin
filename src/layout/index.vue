@@ -105,7 +105,7 @@ onMounted(() => {
 
 // 智能拼接父子路径，消除双斜杠
 const resolvePath = (parentPath: string, childPath: string) => {
-  let fullPath = childPath.startsWith('/') ? childPath : `${parentPath}/${childPath}`;
+  const fullPath = childPath.startsWith('/') ? childPath : `${parentPath}/${childPath}`;
   return fullPath.replace(/\/\//g, '/');
 };
 

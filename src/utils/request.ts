@@ -1,11 +1,23 @@
 import axios from 'axios';
+import type { AxiosInstance, AxiosRequestConfig } from 'axios';
 import { ElMessage } from 'element-plus';
 import router from '@/router'; // 引入 Vue Router 进行无刷新跳转
+
+// 响应拦截器已解包返回 body（{ data, totalCount, message, ... }），
+// 故 get/post/put/delete 的返回类型不是 AxiosResponse，而是解包后的数据。
+type ApiClient = Omit<AxiosInstance, 'get' | 'post' | 'put' | 'delete'> & {
+  (config: AxiosRequestConfig): Promise<any>;
+  (url: string, config?: AxiosRequestConfig): Promise<any>;
+  get<T = any>(url: string, config?: AxiosRequestConfig): Promise<T>;
+  post<T = any>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T>;
+  put<T = any>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T>;
+  delete<T = any>(url: string, config?: AxiosRequestConfig): Promise<T>;
+};
 
 const api = axios.create({
     baseURL: import.meta.env.VITE_APP_BASE_API || '',
   timeout: 15000
-});
+}) as ApiClient;
 
 api.interceptors.request.use(
   (config) => {
@@ -53,8 +65,21 @@ api.interceptors.response.use(
       ElMessage.error('越权警告：您没有权限执行该操作！');
       
     } else {
-      // 其他错误兜底（如 500、404 等）
-      ElMessage.error(error.response?.data?.message || error.message || '网络请求异常');
+      // 其他错误兜底：兼容 Result 包裹 {message} 与纯文本错误体（如校验失败 400）
+      const data = error.response?.data;
+      const plainText = typeof data === 'string' && data.trim() && !data.trim().startsWith('<')
+        ? data.trim().slice(0, 200)
+        : '';
+      const statusDefaults: Record<number, string> = {
+        400: '提交内容有误，请检查后重试',
+        404: '请求的资源不存在',
+        409: '该内容已存在，请勿重复提交',
+        429: '操作太频繁，请稍后再试',
+        500: '服务器异常，请稍后再试',
+      };
+      ElMessage.error(
+        data?.message || plainText || (status ? statusDefaults[status] : '') || error.message || '网络请求异常'
+      );
     }
     
     return Promise.reject(error);

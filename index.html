@@ -4,10 +4,28 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>RiverLi Blog</title>
+    <!-- 基础 SEO：不执行 JS 的爬虫/分享抓取只能看到这里；路由切换后由 src/utils/seo.ts 动态更新 -->
+    <title>RiverLi.Blog</title>
+    <meta name="description" content="RiverLi.Blog — 专注 .NET 微服务与 Vue 3 前端生态，记录全栈开发实践与技术思考。" />
+    <meta name="keywords" content=".NET, ASP.NET Core, 微服务, Vue 3, TypeScript, 全栈开发, 个人博客" />
+    <meta name="author" content="GuanWen Li" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#1e80ff" />
+    <link rel="canonical" href="https://www.wenstonfy.ccwu.cc/" />
+    <link rel="alternate" type="application/rss+xml" title="RiverLi.Blog RSS" href="/api/blog/seo/rss" />
+    <meta property="og:site_name" content="RiverLi.Blog" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:title" content="RiverLi.Blog" />
+    <meta property="og:description" content="专注 .NET 微服务与 Vue 3 前端生态，记录全栈开发实践与技术思考。" />
+    <meta property="og:url" content="https://www.wenstonfy.ccwu.cc/" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="RiverLi.Blog" />
+    <meta name="twitter:description" content="专注 .NET 微服务与 Vue 3 前端生态，记录全栈开发实践与技术思考。" />
   </head>
   <body>
     <div id="app"></div>
+    <noscript>RiverLi.Blog 需要启用 JavaScript 才能浏览，请在浏览器设置中开启后刷新。</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

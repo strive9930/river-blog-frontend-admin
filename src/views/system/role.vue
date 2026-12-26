@@ -1,14 +1,10 @@
 <script setup lang="ts">
 defineOptions({ name: 'SystemRole' });
-// 角色管理页 — TODO: implement
+// 兼容入口：后端菜单 component 可能配置为 system/role 或 system/role/index，
+// 两者都应打开同一真实页面，避免命中旧占位页。
+import RolePage from './role/index.vue';
 </script>
 
 <template>
-  <div class="system-page">
-    <h2>角色管理</h2>
-  </div>
+  <RolePage />
 </template>
-
-<style scoped>
-.system-page { padding: 0; }
-</style>

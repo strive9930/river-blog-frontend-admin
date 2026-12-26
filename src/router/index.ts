@@ -15,49 +15,91 @@ export const constantRoutes: Array<RouteRecordRaw> = [
         path: '',
         name: 'Home',
         component: () => import('@/views/portal/home/index.vue'),
-        meta: { title: '首页' }
+        meta: { title: '首页', description: 'RiverLi.Blog — 专注 .NET 微服务与 Vue 3 前端生态，记录全栈开发实践与技术思考。' }
       },
       {
         path: 'article/:id',
         name: 'ArticleDetail',
         component: () => import('@/views/portal/article/index.vue'),
-        meta: { title: '文章详情' }
+        // 文章加载后由文章页用文章标题/摘要/封面覆盖（见 article/index.vue 的 setSeo）
+        meta: { title: '文章详情', description: 'RiverLi.Blog 文章详情' }
       },
       {
         path: 'search',
         name: 'Search',
         component: () => import('@/views/portal/search/index.vue'),
-        meta: { title: '搜索' }
+        meta: { title: '搜索', description: '在 RiverLi.Blog 中搜索文章与动态。' }
       },
       {
         path: 'archives',
         name: 'Archives',
         component: () => import('@/views/portal/archives/index.vue'),
-        meta: { title: '归档' }
+        meta: { title: '统计与归档', description: 'RiverLi.Blog 站点统计、分类占比与按年归档的文章时间线。' }
+      },
+      {
+        path: 'tags',
+        name: 'Tags',
+        // 注：tags 目录创建审批未通过，暂放 portal/tags.vue，后续可移入 tags/index.vue 并改此引用
+        component: () => import('@/views/portal/tags.vue'),
+        meta: { title: '标签墙', description: 'RiverLi.Blog 全部标签云，点击标签浏览对应文章。' }
       },
       {
         path: 'friend',
         name: 'Links',
         component: () => import('@/views/portal/links/index.vue'),
-        meta: { title: '友情链接' }
+        meta: { title: '友情链接', description: 'RiverLi.Blog 的友情链接。' }
       },
       {
         path: 'wall',
         name: 'MessageWall',
         component: () => import('@/views/portal/wall/index.vue'),
-        meta: { title: '留言墙' }
+        meta: { title: '留言墙', description: '在 RiverLi.Blog 留言墙留下你的足迹。' }
       },
       {
         path: 'record',
         name: 'Records',
         component: () => import('@/views/portal/record/index.vue'),
-        meta: { title: '说说' }
+        meta: { title: '说说', description: 'RiverLi.Blog 的日常动态与闪念记录。' }
       },
       {
         path: 'about',
         name: 'About',
         component: () => import('@/views/portal/about/index.vue'),
-        meta: { title: '关于我' }
+        meta: { title: '关于我', description: '关于 RiverLi.Blog 作者：全栈工程师，专注 .NET 微服务与 Vue 3 前端生态。' }
+      },
+      // === 三期：鱼塘 / 里程碑 / 静态页 / 相册 ===
+      // 注：新页面暂放 portal/*.vue 平铺（与 tags.vue 先例一致，避免新建目录）
+      {
+        path: 'fishpond',
+        name: 'Fishpond',
+        component: () => import('@/views/portal/fishpond.vue'),
+        meta: { title: '鱼塘', description: 'RiverLi.Blog 鱼塘：聚合订阅友站的最新文章。' }
+      },
+      {
+        path: 'milestone',
+        name: 'Milestone',
+        component: () => import('@/views/portal/milestone.vue'),
+        meta: { title: '里程碑', description: 'RiverLi.Blog 里程碑：站点与作者的重要节点时间轴。' }
+      },
+      {
+        path: 'page/:slug',
+        name: 'StaticPage',
+        component: () => import('@/views/portal/static-page.vue'),
+        // 标题/描述加载后由静态页用后台配置覆盖（见 static-page.vue 的 setSeo），如 /page/equipment
+        meta: { title: '页面', description: 'RiverLi.Blog 静态页面。' }
+      },
+      {
+        path: 'album',
+        name: 'Album',
+        component: () => import('@/views/portal/album.vue'),
+        meta: { title: '相册', description: 'RiverLi.Blog 相册：用照片记录生活与远方。' }
+      },
+      {
+        path: 'album/:id',
+        name: 'AlbumDetail',
+        component: () => import('@/views/portal/album-detail.vue'),
+        // 标题/描述/封面加载后由相册详情页覆盖（见 album-detail.vue 的 setSeo）
+        meta: { title: '相册详情', description: 'RiverLi.Blog 相册照片。' }
       }
     ]
   },

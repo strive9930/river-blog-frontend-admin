@@ -122,7 +122,7 @@
                   format="YYYY-MM-DD HH:mm"
                   value-format="YYYY-MM-DDTHH:mm:ss"
                   style="width:100%"
-                  :disabled-date="(date) => date < new Date()"
+                  :disabled-date="(date: Date) => date < new Date()"
                 />
               </el-form-item>
             </el-col>
@@ -173,11 +173,12 @@ import api from '@/utils/request';
 import { uploadImage as uploadImageApi } from '@/api/file';
 
 import { MdEditor } from 'md-editor-v3';
+import type { Themes, ToolbarNames } from 'md-editor-v3';
 import 'md-editor-v3/lib/style.css';
 
 // --- 编辑器配置 ---
-const toolbarConfig = [
-  'bold', 'italic', 'strikethrough', 'title', '-',
+const toolbarConfig: ToolbarNames[] = [
+  'bold', 'italic', 'strikeThrough', 'title', '-',
   'unorderedList', 'orderedList', 'task', '-',
   'code', 'quote', 'link', 'image', 'table', '-',
   'revoke', 'next', 'save', '=', 'preview', 'htmlPreview',
@@ -189,7 +190,7 @@ const total = ref(0);
 const articleList = ref<any[]>([]);
 const categoryOptions = ref<any[]>([]);
 const tagOptions = ref<any[]>([]);
-const editorTheme = ref('light');
+const editorTheme = ref<Themes>('light');
 
 const queryParams = ref({
   pageIndex: 1, pageSize: 10, keyword: '', categoryId: '', status: '' as string,
@@ -247,7 +248,7 @@ watch(() => form.value.content, (val) => { isDirty.value = val !== initialConten
 // --- 增 / 改 ---
 const handleAdd = () => {
   dialogTitle.value = '✍️ 发布新文章';
-  form.value = { id: '', title: '', summary: '', content: '', coverUrl: '', categoryId: '', tagIds: [] };
+  form.value = { id: '', title: '', summary: '', content: '', coverUrl: '', categoryId: '', tagIds: [] as string[], scheduledPublishTime: '' };
   initialContent = '';
   isDirty.value = false;
   dialogVisible.value = true;
@@ -328,7 +329,7 @@ const uploadImage = async (file: File): Promise<string | null> => {
     uploadingCount.value++;
     const res = await uploadImageApi(file);
     const url = res.data as string;
-    ElMessage.success({ message: `图片已上传`, duration: 1000, showClose: false, center: true });
+    ElMessage.success({ message: `图片已上传`, duration: 1000, showClose: false });
     return url;
   } catch {
     return null;

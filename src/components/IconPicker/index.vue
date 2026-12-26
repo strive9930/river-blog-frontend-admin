@@ -105,15 +105,16 @@ const select = (key: string) => {
 };
 
 // v-click-outside 指令
+type ClickOutsideEl = HTMLElement & { _clickOutside?: (e: MouseEvent) => void };
 const vClickOutside = {
-  mounted(el: HTMLElement, binding: any) {
+  mounted(el: ClickOutsideEl, binding: any) {
     el._clickOutside = (e: MouseEvent) => {
       if (!el.contains(e.target as Node)) binding.value();
     };
     document.addEventListener('click', el._clickOutside);
   },
-  unmounted(el: HTMLElement) {
-    document.removeEventListener('click', el._clickOutside);
+  unmounted(el: ClickOutsideEl) {
+    if (el._clickOutside) document.removeEventListener('click', el._clickOutside);
   },
 };
 </script>

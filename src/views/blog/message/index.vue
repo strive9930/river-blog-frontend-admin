@@ -50,6 +50,8 @@
               v-if="scope.row.status === 'Pending'"
               :auth="ApiPerms.Message.Audit"
               link type="success" size="small"
+              :loading="auditingId === scope.row.id"
+              :disabled="auditingId !== null"
               @click="handleAudit(scope.row, 'Approved')"
             >
               通过
@@ -58,6 +60,8 @@
               v-if="scope.row.status === 'Pending'"
               :auth="ApiPerms.Message.Audit"
               link type="warning" size="small"
+              :loading="auditingId === scope.row.id"
+              :disabled="auditingId !== null"
               @click="handleAudit(scope.row, 'Rejected')"
             >
               拒绝
@@ -95,7 +99,9 @@ import { getMessagesAdmin, auditMessage, deleteMessage } from '@/api/blog/messag
 const loading = ref(false);
 const total = ref(0);
 const tableData = ref<any[]>([]);
-const queryParams = reactive({ pageIndex: 1, pageSize: 10, status: '' });
+// 默认进入待审核队列；清空状态筛选可查看全部留言
+const queryParams = reactive({ pageIndex: 1, pageSize: 10, status: 'Pending' });
+const auditingId = ref<string | number | null>(null);
 
 const fetchData = async () => {
   loading.value = true;
@@ -116,15 +122,27 @@ const handleQuery = () => { queryParams.pageIndex = 1; fetchData(); };
 watch(() => [queryParams.pageIndex, queryParams.pageSize], () => fetchData());
 
 const handleAudit = async (row: any, targetStatus: string) => {
+  if (auditingId.value !== null) return;
   const label = targetStatus === 'Approved' ? '通过' : '拒绝';
-  ElMessageBox.confirm(`确认要${label}该留言吗？`, '审核确认', {
-    confirmButtonText: '确定', cancelButtonText: '取消',
-    type: targetStatus === 'Approved' ? 'success' : 'warning',
-  }).then(async () => {
+  try {
+    await ElMessageBox.confirm(`确认要${label}「${row.nickname}」的留言吗？`, '审核确认', {
+      confirmButtonText: '确定', cancelButtonText: '取消',
+      type: targetStatus === 'Approved' ? 'success' : 'warning',
+    });
+  } catch {
+    return; // 用户取消确认
+  }
+  auditingId.value = row.id;
+  try {
     await auditMessage(row.id, targetStatus);
-    row.status = targetStatus;
     ElMessage.success(`已${label}`);
-  }).catch(() => {});
+    // 重新拉取：待审核筛选下已处理行应离开队列，分页总数同步更新
+    await fetchData();
+  } catch {
+    // 错误提示由 request 拦截器统一弹出，行状态保持不变可重试
+  } finally {
+    auditingId.value = null;
+  }
 };
 
 const handleDelete = (row: any) => {
