@@ -1,6 +1,6 @@
 import request from '@/utils/request'
 
-const BASE = '/api/v1/files/api/file'
+const BASE = '/api/file/File'
 
 /** 上传图片（返回 URL 字符串） */
 export function uploadImage(file: File) {
