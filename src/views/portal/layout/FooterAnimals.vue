@@ -360,7 +360,7 @@ onBeforeUnmount(() => {
 }
 
 /* 深色模式：降亮度与饱和度、投影转深，融入深色底不刺眼 */
-:global(.portal-wrapper.portal-dark) .fa {
+:global(.portal-wrapper.portal-dark .footer-animals .fa) {
   filter: brightness(.88) saturate(.88) drop-shadow(0 2px 3px rgba(0, 0, 0, .45));
 }
 
