@@ -104,7 +104,7 @@
           <!-- 博主卡片 -->
           <el-card class="sidebar-card profile-card" shadow="hover">
             <div class="profile-avatar">
-              <el-avatar :size="72" :src="siteStore.authorAvatar || undefined" class="author-avatar">
+              <el-avatar :size="64" :src="siteStore.authorAvatar || undefined" class="author-avatar">
                 {{ siteStore.authorName.charAt(0).toUpperCase() }}
               </el-avatar>
             </div>
@@ -117,9 +117,13 @@
               </div>
               <div class="stat-divider" />
               <div class="stat-box">
-                <!-- 无全站阅读量接口，此为当前页文章阅读量之和，如实标注 -->
-                <span class="stat-num">{{ formatCount(totalViews) }}</span>
-                <span class="stat-lbl">本页阅读</span>
+                <span class="stat-num">{{ categories.length }}</span>
+                <span class="stat-lbl">分类</span>
+              </div>
+              <div class="stat-divider" />
+              <div class="stat-box">
+                <span class="stat-num">{{ tagTotal || tags.length }}</span>
+                <span class="stat-lbl">标签</span>
               </div>
             </div>
             <div class="profile-links" v-if="siteStore.socialLinks.length > 0">
@@ -139,9 +143,12 @@
           </el-card>
 
           <!-- 分类 -->
-          <el-card class="sidebar-card" shadow="hover">
+          <el-card class="sidebar-card category-card" shadow="hover">
             <template #header>
-              <div class="card-header"><el-icon><FolderOpened /></el-icon><span>文章分类</span></div>
+              <div class="card-header">
+                <span class="card-header-main"><el-icon><FolderOpened /></el-icon><span>文章分类</span></span>
+                <span class="card-header-count" v-if="categories.length > 0">{{ categories.length }} 个</span>
+              </div>
             </template>
             <ul class="category-list">
               <li
@@ -151,18 +158,22 @@
                 @click="handleCategorySelect(cat.id, cat.name)"
               >
                 <span class="cat-name">{{ cat.name }}</span>
+                <span class="cat-count" v-if="cat.articleCount != null">{{ cat.articleCount }} 篇</span>
               </li>
             </ul>
           </el-card>
 
           <!-- 标签云 -->
-          <el-card class="sidebar-card" shadow="hover" v-if="tags.length > 0">
+          <el-card class="sidebar-card tag-card" shadow="hover" v-if="tags.length > 0">
             <template #header>
-              <div class="card-header"><el-icon><PriceTag /></el-icon><span>标签云</span></div>
+              <div class="card-header">
+                <span class="card-header-main"><el-icon><PriceTag /></el-icon><span>标签云</span></span>
+                <span class="card-header-count">{{ tagTotal || tags.length }} 个</span>
+              </div>
             </template>
             <div class="tag-cloud">
               <el-tag
-                v-for="tag in tags"
+                v-for="tag in visibleTags"
                 :key="tag.id"
                 :effect="queryParams.tagId === tag.id ? 'dark' : 'plain'"
                 :type="queryParams.tagId === tag.id ? '' : 'info'"
@@ -172,10 +183,20 @@
                 {{ tag.name }}
               </el-tag>
             </div>
+            <button
+              v-if="tags.length > TAG_COLLAPSED_COUNT"
+              type="button"
+              class="tag-toggle"
+              :aria-expanded="tagsExpanded"
+              @click="tagsExpanded = !tagsExpanded"
+            >
+              {{ tagsExpanded ? '收起标签' : `展开全部 ${tags.length} 个标签` }}
+              <el-icon class="tag-toggle-icon" :class="{ expanded: tagsExpanded }"><ArrowDown /></el-icon>
+            </button>
           </el-card>
 
           <!-- 随机推荐 -->
-          <el-card class="sidebar-card" shadow="hover" v-if="randomArticles.length > 0">
+          <el-card class="sidebar-card random-card" shadow="hover" v-if="randomArticles.length > 0">
             <template #header>
               <div class="card-header"><el-icon><MagicStick /></el-icon><span>随机推荐</span></div>
             </template>
@@ -193,7 +214,7 @@
           </el-card>
 
           <!-- 最新评论 -->
-          <el-card class="sidebar-card" shadow="hover" v-if="latestComments.length > 0">
+          <el-card class="sidebar-card comment-card" shadow="hover" v-if="latestComments.length > 0">
             <template #header>
               <div class="card-header"><el-icon><ChatDotSquare /></el-icon><span>最新评论</span></div>
             </template>
@@ -214,7 +235,7 @@
           </el-card>
 
           <!-- 站点信息：仅展示接口/store 能拿到的真实统计，拿不到的行不显示 -->
-          <el-card class="sidebar-card" shadow="hover" v-if="hasSiteInfo">
+          <el-card class="sidebar-card site-info-card" shadow="hover" v-if="hasSiteInfo">
             <template #header>
               <div class="card-header"><el-icon><DataAnalysis /></el-icon><span>站点信息</span></div>
             </template>
@@ -227,6 +248,9 @@
               </li>
               <li v-if="tagTotal > 0">
                 <span>标签数</span><span class="site-info-value">{{ tagTotal }}</span>
+              </li>
+              <li v-if="commentTotal > 0">
+                <span>评论数</span><span class="site-info-value">{{ commentTotal }}</span>
               </li>
               <li v-if="siteStore.runtimeDays > 0">
                 <span>运行天数</span><span class="site-info-value">{{ siteStore.runtimeDays }} 天</span>
@@ -247,8 +271,8 @@ defineOptions({ name: 'PortalHome' });
 
 import { ref, reactive, onMounted, computed, watch, nextTick } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { Calendar, Folder, FolderOpened, PriceTag, View, ChatDotSquare, MagicStick, DataAnalysis } from '@element-plus/icons-vue'; 
-import { getPublicArticles, getPublicCategories, getPublicTags, getLatestComments, getRandomArticles } from '@/api/portal';
+import { Calendar, Folder, FolderOpened, PriceTag, View, ChatDotSquare, MagicStick, DataAnalysis, ArrowDown } from '@element-plus/icons-vue'; 
+import { getPublicArticles, getPublicCategories, getPublicTags, getLatestComments, getRandomArticles, getBlogStatistics } from '@/api/portal';
 import { useSiteStore } from '@/store/modules/site';
 
 const router = useRouter();
@@ -266,7 +290,8 @@ const currentCategoryName = ref('');
 const currentTagName = ref('');
 // 站点信息用：未筛选时的文章总数（筛选后 total 会变，不能拿来当全站统计）
 const siteArticleTotal = ref(0);
-const tagTotal = ref(0); 
+const tagTotal = ref(0);
+const commentTotal = ref(0); 
 
 const articleStreamRef = ref<HTMLElement | null>(null);
 
@@ -278,9 +303,16 @@ const queryParams = reactive({
   tagId: null as string | null,
 });
 
-const totalViews = computed(() =>
-  articles.value.reduce((sum, a) => sum + (a.viewCount || 0), 0),
-);
+// 标签云默认只露前 16 个（48 个全展开会把侧栏撑得远高于文章列），点按钮展开/收起；
+// 当前筛选的标签即使排在折叠区也要露出来，避免选中态看不见。
+const TAG_COLLAPSED_COUNT = 16;
+const tagsExpanded = ref(false);
+const visibleTags = computed(() => {
+  if (tagsExpanded.value || tags.value.length <= TAG_COLLAPSED_COUNT) return tags.value;
+  const head = tags.value.slice(0, TAG_COLLAPSED_COUNT);
+  const selected = tags.value.find((t: any) => t.id === queryParams.tagId);
+  return selected && !head.some((t: any) => t.id === selected.id) ? [...head, selected] : head;
+});
 
 const hasSiteInfo = computed(() =>
   siteArticleTotal.value > 0 || categories.value.length > 0 || tagTotal.value > 0
@@ -373,15 +405,41 @@ onMounted(async () => {
   applyRouteQuery();
   fetchArticles();
   try {
-    const [catRes, tagRes] = await Promise.all([getPublicCategories(), getPublicTags()]);
-    categories.value = catRes.data?.data || catRes.data || [];
-    tags.value = tagRes.data?.data || tagRes.data || [];
+    // 分类 options 本身不带文章数，用统计接口的分类占比补计数；统计失败不影响分类/标签展示
+    const [catRes, tagRes, statsRes] = await Promise.all([
+      getPublicCategories().catch(() => null),
+      getPublicTags().catch(() => null),
+      getBlogStatistics().catch(() => null),
+    ]);
+    const stats = statsRes?.data?.data || statsRes?.data || null;
+    const countById = new Map<string, number>();
+    const countByName = new Map<string, number>();
+    for (const c of stats?.categories || []) {
+      const n = Number(c.articleCount);
+      if (!Number.isFinite(n)) continue;
+      if (c.categoryId ?? c.id) countById.set(String(c.categoryId ?? c.id), n);
+      if (c.name) countByName.set(String(c.name), n);
+    }
+    const rawCats = catRes?.data?.data || catRes?.data || [];
+    categories.value = (Array.isArray(rawCats) ? rawCats : []).map((cat: any) => ({
+      ...cat,
+      articleCount: cat.articleCount ?? countById.get(String(cat.id)) ?? countByName.get(String(cat.name)) ?? null,
+    }));
+    // options 拿不到时用统计接口的分类兜底（仍可点击筛选）
+    if (categories.value.length === 0 && Array.isArray(stats?.categories)) {
+      categories.value = stats.categories.map((c: any) => ({
+        id: c.categoryId ?? c.id, name: c.name, articleCount: Number(c.articleCount) || 0,
+      })).filter((c: any) => c.id && c.name);
+    }
+    tags.value = tagRes?.data?.data || tagRes?.data || [];
     // 标签接口为分页拉取，优先用接口返回的总数，拿不到再用已拉取条数
-    tagTotal.value = tagRes.data?.totalCount || tagRes?.totalCount || tags.value.length; 
+    tagTotal.value = tagRes?.data?.totalCount || tagRes?.totalCount || Number(stats?.tagCount) || tags.value.length;
+    if (!siteArticleTotal.value && Number(stats?.articleCount) > 0) siteArticleTotal.value = Number(stats.articleCount);
+    if (Number(stats?.commentCount) > 0) commentTotal.value = Number(stats.commentCount);
   } catch { /* */ }
   // 随机推荐 & 最新评论
   try {
-    const [randRes, commRes] = await Promise.all([getRandomArticles(5), getLatestComments(5)]);
+    const [randRes, commRes] = await Promise.all([getRandomArticles(4), getLatestComments(4)]);
     randomArticles.value = randRes.data?.data || randRes.data || [];
     latestComments.value = commRes.data?.data || commRes.data || [];
   } catch { /* */ }
@@ -450,79 +508,144 @@ onMounted(async () => {
 .pagination-wrapper :deep(.el-pagination) { flex-wrap: wrap; justify-content: center; row-gap: 8px; }
 
 /* ====== 侧边栏 ====== */
-/* 侧栏内容（博主/分类/标签云/推荐/评论/站点信息）总高远超文章列：
-   粘性定位 + 限高内滚，使其不再撑高整行、分页下方不再留大片空白。
-   滚动条用门户变量，深色模式自动适配；padding 给卡片阴影留边避免裁切。 */
+/* 自然流布局，不再 sticky 限高内滚：旧写法 max-height + overflow-y:auto 时
+   flex 子项（各卡片）默认 flex-shrink:1 被压缩到限高以内，分类只露一行、
+   标签云/推荐被截断、评论/站点信息只剩标题。现在每张卡片自然高度完整显示，
+   靠紧凑内边距 + 标签云折叠 + 推荐/评论各 4 条，把侧栏总高控制在与
+   每页 10 条文章列接近的量级，分页下方不留大片空白。
+   颜色全部走门户变量，深色模式自动适配。 */
 .home-sidebar {
   display: flex; flex-direction: column; gap: 16px;
-  position: sticky; top: 80px;
-  max-height: calc(100dvh - 100px);
-  overflow-y: auto; overscroll-behavior: contain;
-  box-sizing: border-box; padding: 4px 2px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--portal-border, #dcdfe6) transparent;
+  box-sizing: border-box; width: 100%;
 }
-.home-sidebar::-webkit-scrollbar { width: 6px; }
-.home-sidebar::-webkit-scrollbar-thumb { background: var(--portal-border, #dcdfe6); border-radius: 3px; }
-.home-sidebar::-webkit-scrollbar-track { background: transparent; }
 
-.sidebar-card { border-radius: 10px; border: 1px solid #f0f0f0 !important; }
-.card-header { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: #1d2129; }
+.sidebar-card {
+  flex: 0 0 auto; width: 100%; box-sizing: border-box;
+  border-radius: 14px;
+  border: 1px solid var(--portal-border, #eaecef) !important;
+  background: var(--portal-surface, #fff);
+  box-shadow: 0 2px 10px rgba(29, 33, 41, .04);
+  overflow: hidden;
+  transition: box-shadow .25s ease, transform .25s ease;
+}
+.sidebar-card:hover { box-shadow: 0 8px 24px rgba(29, 33, 41, .08); transform: translateY(-2px); }
+.sidebar-card :deep(.el-card__header) {
+  padding: 13px 18px 11px;
+  border-bottom: 1px solid var(--portal-border, #eaecef);
+}
+.sidebar-card :deep(.el-card__body) { padding: 14px 18px 16px; }
+.profile-card :deep(.el-card__body) { padding: 20px 18px 16px; }
+
+.card-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 14px; font-weight: 600; color: var(--portal-text, #1d2129);
+}
+.card-header-main { display: inline-flex; align-items: center; gap: 7px; }
+.card-header-main .el-icon { color: var(--portal-accent, #1e80ff); font-size: 16px; }
+.card-header-count {
+  font-size: 11px; font-weight: 500; color: var(--portal-text-muted, #8a919f);
+  background: var(--portal-surface-muted, #f4f5f5);
+  padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+}
 
 /* 博主卡片 */
-.profile-card { text-align: center; padding: 10px 0; }
+.profile-card { text-align: center; }
 .profile-avatar { margin-bottom: 10px; }
-.author-avatar { font-size: 28px; }
-.profile-name { margin: 0 0 4px; font-size: 17px; color: #1d2129; }
-.profile-bio { font-size: 12px; color: #8a919f; margin: 0 0 14px; padding: 0 8px; }
-.profile-stats { display: flex; justify-content: center; align-items: center; gap: 0; margin-bottom: 12px; }
-.stat-box { display: flex; flex-direction: column; align-items: center; padding: 0 20px; }
-.stat-num { font-size: 22px; font-weight: 700; color: #1d2129; }
-.stat-lbl { font-size: 11px; color: #8a919f; margin-top: 2px; }
-.stat-divider { width: 1px; height: 28px; background: #e5e6eb; }
-.profile-links { display: flex; justify-content: center; gap: 8px; }
-.social-link { color: #8a919f; transition: color .2s; display: flex; }
-.social-link:hover { color: #1d2129; }
+.author-avatar {
+  font-size: 26px;
+  box-shadow: 0 0 0 3px var(--portal-surface, #fff), 0 0 0 5px var(--portal-border, #eaecef), 0 6px 16px rgba(29, 33, 41, .12);
+}
+.profile-name { margin: 0 0 4px; font-size: 17px; font-weight: 600; color: var(--portal-text, #1d2129); }
+.profile-bio {
+  font-size: 12px; line-height: 1.6; color: var(--portal-text-muted, #8a919f);
+  margin: 0 0 14px; padding: 0 6px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.profile-stats {
+  display: flex; justify-content: center; align-items: center;
+  background: var(--portal-surface-muted, #f4f5f5);
+  border-radius: 10px; padding: 10px 4px; margin-bottom: 12px;
+}
+.stat-box { flex: 1; display: flex; flex-direction: column; align-items: center; }
+.stat-num { font-size: 19px; font-weight: 700; line-height: 1.2; color: var(--portal-text, #1d2129); }
+.stat-lbl { font-size: 11px; color: var(--portal-text-muted, #8a919f); margin-top: 2px; }
+.stat-divider { width: 1px; height: 26px; background: var(--portal-border, #eaecef); flex: 0 0 auto; }
+.profile-links { display: flex; justify-content: center; gap: 10px; }
+.social-link {
+  color: var(--portal-text-muted, #8a919f); display: flex;
+  width: 32px; height: 32px; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--portal-surface-muted, #f4f5f5);
+  transition: color .2s, background .2s, transform .2s;
+}
+.social-link:hover { color: var(--portal-accent, #1e80ff); transform: translateY(-2px); }
 
-/* 分类列表 */
-.category-list { list-style: none; padding: 0; margin: 0; }
-.category-item { padding: 9px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; color: #4e5969; transition: all .15s; }
-.category-item:hover { background: #f4f5f5; color: #1e80ff; }
-.category-item.active { background: #e8f3ff; color: #1e80ff; font-weight: 600; }
-.cat-name { margin-left: 4px; }
+/* 分类列表：全部完整显示，右侧文章数徽标 */
+.category-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.category-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 7px 10px; border-radius: 8px; cursor: pointer;
+  font-size: 13px; color: var(--portal-text-secondary, #4e5969); transition: background .15s, color .15s;
+}
+.category-item:hover { background: var(--portal-hover, #f0f2f5); color: var(--portal-accent, #1e80ff); }
+.category-item.active { background: var(--portal-hover, #e8f3ff); color: var(--portal-accent, #1e80ff); font-weight: 600; }
+.cat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-count {
+  flex: 0 0 auto; font-size: 11px; color: var(--portal-text-muted, #8a919f);
+  background: var(--portal-surface-muted, #f4f5f5);
+  padding: 1px 8px; border-radius: 999px;
+}
+.category-item:hover .cat-count, .category-item.active .cat-count { color: var(--portal-accent, #1e80ff); }
 
-/* 标签云 */
-.tag-cloud { display: flex; flex-wrap: wrap; gap: 6px; }
-.cloud-tag { cursor: pointer; transition: all .15s; }
-.cloud-tag:hover { transform: scale(1.04); }
+/* 标签云：默认 16 个 + 展开全部/收起 */
+.tag-cloud { display: flex; flex-wrap: wrap; gap: 7px; }
+.cloud-tag { cursor: pointer; border-radius: 999px; padding: 0 11px; transition: transform .15s, color .15s, border-color .15s; }
+.cloud-tag:hover { transform: translateY(-1px); color: var(--portal-accent, #1e80ff); border-color: var(--portal-accent, #1e80ff); }
+.tag-toggle {
+  width: 100%; margin-top: 12px; padding: 7px 0;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  font-size: 12px; color: var(--portal-text-muted, #8a919f);
+  background: transparent; border: 1px dashed var(--portal-border, #dcdfe6); border-radius: 8px;
+  cursor: pointer; transition: color .15s, border-color .15s, background .15s;
+}
+.tag-toggle:hover { color: var(--portal-accent, #1e80ff); border-color: var(--portal-accent, #1e80ff); background: var(--portal-surface-muted, #f4f5f5); }
+.tag-toggle-icon { transition: transform .2s ease; }
+.tag-toggle-icon.expanded { transform: rotate(180deg); }
 
-/* 通用 Widget 列表 */
+/* 通用 Widget 列表（随机推荐 / 最新评论）：标题最多两行，不再单行截断 */
 .widget-list { list-style: none; padding: 0; margin: 0; }
-.widget-list-item { padding: 9px 4px; cursor: pointer; border-bottom: 1px solid #f5f6f8; transition: all .15s; display: flex; flex-direction: column; gap: 4px; }
+.widget-list-item {
+  padding: 8px 8px; cursor: pointer; border-radius: 8px;
+  border-bottom: 1px solid var(--portal-border, #f5f6f8);
+  transition: background .15s; display: flex; flex-direction: column; gap: 3px;
+}
 .widget-list-item:last-child { border-bottom: none; }
-.widget-list-item:hover { background: #f4f5f5; border-radius: 6px; padding-left: 10px; padding-right: 10px; }
-.widget-title { font-size: 13px; color: #4e5969; line-height: 1.45;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.widget-list-item:hover .widget-title { color: #1e80ff; }
-.widget-meta { font-size: 11px; color: #b0b5be; }
+.widget-list-item:hover { background: var(--portal-hover, #f0f2f5); }
+.widget-title {
+  font-size: 13px; color: var(--portal-text-secondary, #4e5969); line-height: 1.5;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.widget-list-item:hover .widget-title { color: var(--portal-accent, #1e80ff); }
+.widget-meta { font-size: 11px; color: var(--portal-text-muted, #b0b5be); }
 
 /* 最新评论 Widget */
-.comment-item-widget { gap: 6px; }
-.comment-widget-header { display: flex; align-items: center; gap: 6px; }
+.comment-item-widget { gap: 5px; }
+.comment-widget-header { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .comment-widget-avatar { flex-shrink: 0; }
-.comment-widget-name { font-size: 12px; color: #1d2129; font-weight: 500; }
-.comment-widget-text { color: #86909c !important; font-size: 12px !important; }
-.comment-widget-text:hover { color: #1e80ff !important; }
+.comment-widget-name {
+  font-size: 12px; color: var(--portal-text, #1d2129); font-weight: 500;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.comment-widget-text { color: var(--portal-text-muted, #86909c); font-size: 12px; }
 
 /* 站点信息 */
 .site-info-list { list-style: none; padding: 0; margin: 0; }
 .site-info-list li {
   display: flex; justify-content: space-between; align-items: center;
-  padding: 8px 4px; font-size: 13px; color: #86909c;
-  border-bottom: 1px solid #f5f6f8;
+  padding: 7px 4px; font-size: 13px; color: var(--portal-text-muted, #86909c);
+  border-bottom: 1px solid var(--portal-border, #f5f6f8);
 }
 .site-info-list li:last-child { border-bottom: none; }
-.site-info-value { color: #1d2129; font-weight: 600; } 
+.site-info-value { color: var(--portal-text, #1d2129); font-weight: 600; }
 
 @media (max-width: 768px) {
   /* 移动端侧栏本就隐藏，主列单列自然高度，分页紧跟列表 */
@@ -535,8 +658,8 @@ onMounted(async () => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .article-card, .cover-img, .cloud-tag, .article-stream { transition: none; }
-  .article-card:hover, .article-card:hover .cover-img, .cloud-tag:hover { transform: none; }
+  .article-card, .cover-img, .cloud-tag, .article-stream, .sidebar-card, .social-link, .tag-toggle-icon { transition: none; }
+  .article-card:hover, .article-card:hover .cover-img, .cloud-tag:hover, .sidebar-card:hover, .social-link:hover { transform: none; }
   .skeleton-cover { animation: none; }
 } 
 </style>
