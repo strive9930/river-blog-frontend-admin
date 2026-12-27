@@ -316,7 +316,7 @@ onBeforeUnmount(() => {
   flex: 1 1 0;
   min-width: 0;
   height: 100%;
-  width: auto;
+  width: 0; /* flex 等分宽度，避免 SVG 固有宽高比撑出容器（移动端猪被挤出） */
   overflow: visible;
   filter: drop-shadow(0 2px 2px rgba(60, 45, 30, .12));
   transform-origin: 50% 100%;
