@@ -295,6 +295,7 @@ onBeforeUnmount(() => {
 .footer-animals {
   /* 预留高度：生肖头在页脚上边缘之上、爪子垂到边缘之下（负 margin 压住 border-top） */
   height: clamp(60px, 7.2vw, 92px);
+  width: 100%;
   max-width: 1240px;
   margin: 26px auto -15px;
   padding: 0 16px;
