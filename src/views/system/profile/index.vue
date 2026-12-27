@@ -21,7 +21,7 @@
             </el-button>
           </div>
           <p class="hint">支持 JPG / PNG / GIF / WebP，大小不超过 5MB。删除后恢复为姓名首字母占位。</p>
-          <p v-if="isAdmin" class="hint admin-hint">您是管理员，此头像同时作为站点作者头像，显示在首页侧边栏与关于页。</p>
+          <p v-if="isAdmin" class="hint admin-hint">您是管理员，此头像同时作为站点作者头像，显示在首页侧边栏与关于页。作者姓名/头衔/简介/社交链接与关于页正文，在后台「静态页」编辑 about 时同屏修改。</p>
           <input
             ref="fileInputRef"
             type="file"

@@ -5,7 +5,7 @@
       :closable="false"
       show-icon
       style="margin-bottom: 20px;"
-      title="预置 slug 说明：about = 门户「关于我」页内容，equipment = 门户「设备」页内容。请保持这两个 slug 不变（改名或删除会导致对应门户页无内容），编辑其标题与 Markdown 正文即可；其他 slug 为自定义静态页。"
+      title="预置 slug 说明：about = 门户「关于我」页（编辑时同屏可改作者姓名/头衔/简介/头像/社交链接与 Markdown 正文，保存后关于页与首页侧边栏同步），equipment = 门户「设备」页内容。请保持这两个 slug 不变（改名或删除会导致对应门户页无内容）；其他 slug 为自定义静态页。"
     />
 
     <el-card class="box-card" shadow="hover" style="margin-bottom: 20px;">
@@ -82,6 +82,55 @@
           style="margin-bottom: 12px;"
           :title="formData.slug === 'about' ? '该页为门户「关于我」的预置页，请勿修改 slug。' : '该页为门户「设备」页的预置页，请勿修改 slug。'"
         />
+        <!-- 关于我：作者资料与正文同屏编辑（仅 about） -->
+        <template v-if="formData.slug === 'about'">
+          <el-divider content-position="left">作者资料（关于页头部与首页侧边栏同步）</el-divider>
+          <el-row :gutter="16">
+            <el-col :span="6">
+              <el-form-item label="头像">
+                <div class="author-avatar-edit">
+                  <el-avatar :size="64" :src="authorForm.avatar || undefined">
+                    {{ (authorForm.authorName || 'A').charAt(0).toUpperCase() }}
+                  </el-avatar>
+                  <div class="author-avatar-btns">
+                    <el-button size="small" :loading="avatarUploading" :disabled="avatarUploading" @click="triggerAvatarUpload">
+                      {{ authorForm.avatar ? '更换头像' : '上传头像' }}
+                    </el-button>
+                    <el-button v-if="authorForm.avatar" size="small" :disabled="avatarUploading" @click="handleClearAvatar">删除</el-button>
+                  </div>
+                  <input ref="avatarInputRef" type="file" accept=".jpg,.jpeg,.png,.gif,.webp" style="display: none" @change="handleAvatarChange" />
+                </div>
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="姓名" required>
+                <el-input v-model="authorForm.authorName" placeholder="如：GuanWen Li" maxlength="50" show-word-limit />
+              </el-form-item>
+              <el-form-item label="头衔">
+                <el-input v-model="authorForm.authorTitle" placeholder="如：全栈工程师" maxlength="100" show-word-limit />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="简介">
+                <el-input v-model="authorForm.authorBio" type="textarea" :rows="3" placeholder="一句话简介，显示在侧边栏作者卡与关于页头部" maxlength="300" show-word-limit />
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-form-item label="社交链接">
+            <div class="social-editor">
+              <div v-for="(link, idx) in authorForm.socialLinks" :key="idx" class="social-row">
+                <el-input v-model="link.platform" placeholder="平台，如 GitHub / Email / RSS" maxlength="30" class="social-platform" />
+                <el-input v-model="link.url" placeholder="https://… 或 mailto:you@example.com" maxlength="500" class="social-url" />
+                <el-button link type="danger" icon="Delete" @click="authorForm.socialLinks.splice(idx, 1)">删除</el-button>
+              </div>
+              <el-button v-if="authorForm.socialLinks.length < 10" size="small" icon="Plus" @click="authorForm.socialLinks.push({ platform: '', url: '' })">
+                添加链接（最多 10 条，留空行保存时自动忽略）
+              </el-button>
+              <span v-else class="hint">已达 10 条上限</span>
+            </div>
+          </el-form-item>
+          <el-divider content-position="left">关于页正文（Markdown）</el-divider>
+        </template>
         <el-form-item label="正文" prop="content">
           <div class="md-wrapper">
             <MdEditor
@@ -112,6 +161,9 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { ApiPerms } from '@/constants/api-permissions';
 import { getStaticPagesAdmin, getStaticPageAdmin, createStaticPage, updateStaticPage, deleteStaticPage } from '@/api/blog/staticPage';
 import { uploadImage as uploadImageApi, extractUploadUrl } from '@/api/file';
+import { getAuthorProfile, updateAuthorProfile } from '@/api/authorProfile';
+import { useUserStore } from '@/store/modules/user';
+import { useSiteStore } from '@/store/modules/site';
 import { MdEditor } from 'md-editor-v3';
 import type { ToolbarNames } from 'md-editor-v3';
 import 'md-editor-v3/lib/style.css';
@@ -191,6 +243,90 @@ const rules = {
   content: [{ required: true, whitespace: true, message: '正文不能为空', trigger: 'blur' }],
 };
 
+// ---- 作者资料（仅 about 编辑时加载/保存） ----
+const userStore = useUserStore();
+const siteStore = useSiteStore();
+const authorForm = reactive({
+  avatar: '',
+  authorName: '',
+  authorTitle: '',
+  authorBio: '',
+  socialLinks: [] as { platform: string; url: string }[],
+});
+const avatarInputRef = ref<HTMLInputElement>();
+const avatarUploading = ref(false);
+
+const loadAuthorForm = async () => {
+  try {
+    const res = await getAuthorProfile();
+    const d = res.data || {};
+    authorForm.avatar = d.avatar || '';
+    authorForm.authorName = d.authorName || '';
+    authorForm.authorTitle = d.authorTitle || '';
+    authorForm.authorBio = d.authorBio || '';
+    authorForm.socialLinks = Array.isArray(d.socialLinks)
+      ? d.socialLinks.map((l: any) => ({ platform: l.platform || '', url: l.url || '' }))
+      : [];
+  } catch { /* 拦截器已提示；保留空表单，保存校验会拦姓名为空 */ }
+};
+
+const triggerAvatarUpload = () => {
+  if (!avatarUploading.value) avatarInputRef.value?.click();
+};
+
+const handleAvatarChange = async (e: Event) => {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file || avatarUploading.value) return;
+  const allowed = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+  if (!allowed.includes(file.type)) {
+    ElMessage.warning(`不支持的格式: ${file.type || '未知'}，请选择 JPG/PNG/GIF/WebP 图片`);
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    ElMessage.warning(`图片过大 (${(file.size / 1024 / 1024).toFixed(1)}MB)，限制 5MB`);
+    return;
+  }
+  avatarUploading.value = true;
+  try {
+    const res = await uploadImageApi(file);
+    const url = extractUploadUrl(res);
+    if (!url) { ElMessage.error('上传未返回图片地址，请重试'); return; }
+    await userStore.updateMyAvatar(url);
+    authorForm.avatar = userStore.userInfo?.avatar || url;
+    siteStore.setAuthorAvatar(authorForm.avatar);
+    ElMessage.success('头像已更新');
+  } catch { /* 拦截器已提示 */ } finally {
+    avatarUploading.value = false;
+  }
+};
+
+const handleClearAvatar = async () => {
+  if (avatarUploading.value) return;
+  avatarUploading.value = true;
+  try {
+    await userStore.clearMyAvatar();
+    authorForm.avatar = '';
+    siteStore.setAuthorAvatar('');
+    ElMessage.success('头像已删除');
+  } catch { /* 拦截器已提示 */ } finally {
+    avatarUploading.value = false;
+  }
+};
+
+const validateAuthorForm = (): string => {
+  if (!authorForm.authorName.trim()) return '作者姓名不能为空';
+  for (const link of authorForm.socialLinks) {
+    const platform = link.platform.trim();
+    const url = link.url.trim();
+    if (!platform && !url) continue;
+    if (!platform) return '社交链接平台名不能为空';
+    if (!/^(https?:\/\/|mailto:)/i.test(url)) return `社交链接「${platform}」须为 http/https 或 mailto: 地址`;
+  }
+  return '';
+};
+
 const handleAdd = () => {
   resetForm();
   dialogTitle.value = '新增静态页';
@@ -211,6 +347,7 @@ const handleEdit = async (row: any) => {
     formData.content = d.content || '';
     formData.isPublished = !!d.isPublished;
     formData.sortOrder = d.sortOrder ?? 0;
+    if (formData.slug === 'about') await loadAuthorForm();
     dialogVisible.value = true;
   } catch {
     // 拦截器已提示，不打开空弹窗避免误覆盖正文
@@ -232,6 +369,11 @@ const resetForm = () => {
 const submitForm = async () => {
   if (submitLoading.value || !formRef.value) return;
   try { await formRef.value.validate(); } catch { return; }
+  const isAbout = formData.slug.trim() === 'about';
+  if (isAbout) {
+    const err = validateAuthorForm();
+    if (err) { ElMessage.warning(err); return; }
+  }
   submitLoading.value = true;
   try {
     const payload = {
@@ -241,6 +383,24 @@ const submitForm = async () => {
       isPublished: formData.isPublished,
       sortOrder: formData.sortOrder ?? 0,
     };
+    if (isAbout) {
+      // 作者资料先保存；失败则中止（弹窗保留），避免正文已改资料未改的不一致
+      const socialLinks = authorForm.socialLinks
+        .map((l) => ({ platform: l.platform.trim(), url: l.url.trim() }))
+        .filter((l) => l.platform && l.url);
+      await updateAuthorProfile({
+        authorName: authorForm.authorName.trim(),
+        authorTitle: authorForm.authorTitle.trim(),
+        authorBio: authorForm.authorBio.trim(),
+        socialLinks,
+      });
+      siteStore.setAuthorProfile({
+        authorName: authorForm.authorName.trim(),
+        authorTitle: authorForm.authorTitle.trim(),
+        authorBio: authorForm.authorBio.trim(),
+        socialLinks,
+      });
+    }
     if (formData.id) {
       await updateStaticPage(formData.id, { id: formData.id, ...payload });
       ElMessage.success('更新成功');
@@ -277,6 +437,12 @@ onMounted(() => fetchData());
 <style scoped>
 .app-container { padding: 20px; background-color: #fff; border-radius: 4px; }
 .hint { margin-left: 12px; font-size: 12px; color: #909399; }
+.author-avatar-edit { display: flex; align-items: center; gap: 12px; }
+.author-avatar-btns { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.social-editor { width: 100%; }
+.social-row { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+.social-platform { width: 200px; flex-shrink: 0; }
+.social-url { flex: 1; }
 .md-wrapper {
   width: 100%;
   height: 52vh;

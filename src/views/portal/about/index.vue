@@ -8,7 +8,18 @@
         </el-avatar>
       </div>
       <h3 class="about-name">{{ siteStore.authorName }}</h3>
-      <p class="about-role">全栈工程师 / .NET & Vue 技术爱好者</p>
+      <p v-if="siteStore.authorTitle" class="about-role">{{ siteStore.authorTitle }}</p>
+      <p v-if="siteStore.authorBio" class="about-intro">{{ siteStore.authorBio }}</p>
+      <div v-if="siteStore.socialLinks.length > 0" class="about-social">
+        <a
+          v-for="link in siteStore.socialLinks"
+          :key="link.platform"
+          :href="link.url"
+          :target="link.url.startsWith('mailto:') ? undefined : '_blank'"
+          rel="noopener noreferrer"
+          class="social-chip"
+        >{{ link.platform }}</a>
+      </div>
       <!-- 优先渲染后台静态页 about 的 Markdown（已净化），失败/未配置时降级为下方内置内容 -->
       <div class="about-bio markdown-body" v-html="parsedBio" />
     </div>
@@ -90,7 +101,15 @@ onMounted(async () => {
 .about-avatar { margin-bottom: 16px; }
 .author-avatar { font-size: 36px; }
 .about-name { font-size: 22px; color: var(--portal-text, #1d2129); margin: 0 0 4px; }
-.about-role { font-size: 14px; color: var(--portal-text-muted, #8a919f); margin: 0 0 24px; }
+.about-role { font-size: 14px; color: var(--portal-text-muted, #8a919f); margin: 0 0 8px; }
+.about-intro { font-size: 14px; line-height: 1.7; color: var(--portal-text-secondary, #4e5969); margin: 0 auto 16px; max-width: 520px; }
+.about-social { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin: 0 0 24px; }
+.social-chip {
+  font-size: 13px; color: var(--portal-text-secondary, #4e5969); text-decoration: none;
+  border: 1px solid var(--portal-border, #eaecef); border-radius: 999px; padding: 5px 14px;
+  background: var(--portal-surface-muted, #f4f5f5); transition: color .2s, border-color .2s;
+}
+.social-chip:hover { color: var(--portal-accent, #1e80ff); border-color: var(--portal-accent, #1e80ff); }
 .about-bio { text-align: left; font-size: 15px; line-height: 1.8; color: var(--portal-text-secondary, #4e5969); word-break: break-word; }
 :deep(.about-bio) h1, :deep(.about-bio) h2, :deep(.about-bio) h3,
 :deep(.about-bio) h4 { color: var(--portal-text, #1d2129); margin: 20px 0 10px; line-height: 1.4; }

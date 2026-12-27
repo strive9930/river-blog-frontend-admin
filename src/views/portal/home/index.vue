@@ -109,7 +109,8 @@
               </el-avatar>
             </div>
             <h3 class="profile-name">{{ siteStore.authorName }}</h3>
-            <p class="profile-bio">{{ siteStore.authorBio }}</p>
+            <p v-if="siteStore.authorTitle" class="profile-title">{{ siteStore.authorTitle }}</p>
+            <p v-if="siteStore.authorBio" class="profile-bio">{{ siteStore.authorBio }}</p>
             <div class="profile-stats">
               <div class="stat-box">
                 <span class="stat-num">{{ siteArticleTotal || total }}</span>
@@ -556,6 +557,10 @@ onMounted(async () => {
   box-shadow: 0 0 0 3px var(--portal-surface, #fff), 0 0 0 5px var(--portal-border, #eaecef), 0 6px 16px rgba(29, 33, 41, .12);
 }
 .profile-name { margin: 0 0 4px; font-size: 17px; font-weight: 600; color: var(--portal-text, #1d2129); }
+.profile-title {
+  font-size: 12px; line-height: 1.5; color: var(--portal-accent, #1e80ff);
+  margin: 0 0 6px; padding: 0 6px;
+}
 .profile-bio {
   font-size: 12px; line-height: 1.6; color: var(--portal-text-muted, #8a919f);
   margin: 0 0 14px; padding: 0 6px;
