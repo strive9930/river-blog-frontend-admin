@@ -58,13 +58,16 @@ api.interceptors.response.use(
   (response) => {
     const res = response.data;
     if (res.success === false) {
-      ElMessage.error(res.message || '业务执行失败');
+      if (!(response.config as any)?.suppressErrorMessage) {
+        ElMessage.error(res.message || '业务执行失败');
+      }
       return Promise.reject(new Error(res.message));
     }
     return res; // 正常返回解包后的数据
   },
   (error) => {
     const status = error.response?.status;
+    const suppressErrorMessage = Boolean(error.config?.suppressErrorMessage);
     
     if (status === 401 && isPublicPortalPath(router.currentRoute.value.path)) {
       // 公开门户页 401 只降级：不跳登录、不清 token、不弹提示，
@@ -86,11 +89,11 @@ api.interceptors.response.use(
         }
       });
       
-      ElMessage.error('登录状态已过期或无效，请重新登录');
+      if (!suppressErrorMessage) ElMessage.error('登录状态已过期或无效，请重新登录');
       
     } else if (status === 403) {
       // 🌟 核心升级 4：403 越权拦截！前端防线失效或强行发请求被后端识破时的兜底
-      ElMessage.error('越权警告：您没有权限执行该操作！');
+      if (!suppressErrorMessage) ElMessage.error('越权警告：您没有权限执行该操作！');
       
     } else {
       // 其他错误兜底：兼容 Result 包裹 {message} 与纯文本错误体（如校验失败 400）
@@ -105,9 +108,14 @@ api.interceptors.response.use(
         429: '操作太频繁，请稍后再试',
         500: '服务器异常，请稍后再试',
       };
-      ElMessage.error(
-        data?.message || plainText || (status ? statusDefaults[status] : '') || error.message || '网络请求异常'
-      );
+      const networkMessage = error.code === 'ECONNABORTED' || /timeout/i.test(error.message || '')
+        ? '请求超时，请检查网络后重试'
+        : '网络连接不稳定，请稍后重试';
+      if (!suppressErrorMessage) {
+        ElMessage.error(
+          data?.message || plainText || (status ? statusDefaults[status] : networkMessage)
+        );
+      }
     }
     
     return Promise.reject(error);
