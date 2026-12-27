@@ -1,8 +1,8 @@
 <template>
   <div class="home-container">
-    <el-row :gutter="30">
+    <el-row :gutter="30" class="home-row">
       <!-- ====== 左侧文章流 ====== -->
-      <el-col :xs="24" :sm="24" :md="17" :lg="18">
+      <el-col :xs="24" :sm="24" :md="17" :lg="18" class="home-main-col">
         <div class="filter-status-bar" v-if="queryParams.categoryId || queryParams.tagId">
           <span class="filter-label">当前筛选：</span>
           <el-tag v-if="queryParams.categoryId" closable @close="clearFilter('category')" type="primary">
@@ -14,10 +14,15 @@
           <el-button link type="info" size="small" @click="clearAllFilters">清除全部</el-button>
         </div>
 
-        <div class="article-stream" :aria-busy="loading">
-          <!-- 骨架屏：封面占位与真实卡片同比例，避免加载后布局抖动 -->
-          <template v-if="loading">
-            <div v-for="n in 3" :key="'skel'+n" class="article-card skeleton-card" aria-hidden="true">
+        <div
+          ref="articleStreamRef"
+          class="article-stream"
+          :class="{ 'is-refreshing': loading && articles.length > 0 }"
+          :aria-busy="loading"
+        >
+          <!-- 骨架屏仅首屏无数据时显示；翻页保留旧列表，避免高度塌陷出大片空白 -->
+          <template v-if="loading && articles.length === 0">
+            <div v-for="n in 6" :key="'skel'+n" class="article-card skeleton-card" aria-hidden="true">
               <div class="card-cover skeleton-cover" />
               <div class="card-body">
                 <el-skeleton animated :rows="3" />
@@ -25,7 +30,7 @@
             </div>
           </template>
 
-          <el-empty v-else-if="articles.length === 0" description="暂无文章" />
+          <el-empty v-else-if="!loading && articles.length === 0" description="暂无文章" />
 
           <template v-else>
           <article
@@ -78,12 +83,13 @@
           </article>
           </template>
 
-          <div class="pagination-wrapper" v-if="total > 0 && !loading">
+          <div class="pagination-wrapper" v-if="total > 0">
             <el-pagination
               v-model:current-page="queryParams.pageIndex"
               :page-size="queryParams.pageSize"
               :total="total"
-              :page-sizes="[5, 10, 20]"
+              :page-sizes="[10, 20, 30]"
+              :disabled="loading"
               layout="total, prev, pager, next"
               background
               @current-change="handlePageChange"
@@ -93,7 +99,7 @@
       </el-col>
 
       <!-- ====== 右侧侧边栏 ====== -->
-      <el-col :xs="0" :sm="0" :md="7" :lg="6">
+      <el-col :xs="0" :sm="0" :md="7" :lg="6" class="home-sidebar-col">
         <aside class="home-sidebar">
           <!-- 博主卡片 -->
           <el-card class="sidebar-card profile-card" shadow="hover">
@@ -239,7 +245,7 @@
 <script setup lang="ts">
 defineOptions({ name: 'PortalHome' });
 
-import { ref, reactive, onMounted, computed, watch } from 'vue';
+import { ref, reactive, onMounted, computed, watch, nextTick } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { Calendar, Folder, FolderOpened, PriceTag, View, ChatDotSquare, MagicStick, DataAnalysis } from '@element-plus/icons-vue'; 
 import { getPublicArticles, getPublicCategories, getPublicTags, getLatestComments, getRandomArticles } from '@/api/portal';
@@ -262,9 +268,12 @@ const currentTagName = ref('');
 const siteArticleTotal = ref(0);
 const tagTotal = ref(0); 
 
+const articleStreamRef = ref<HTMLElement | null>(null);
+
 const queryParams = reactive({
   pageIndex: 1,
-  pageSize: 5,
+  // 每页 10 条：旧值 5 条时主列远矮于侧栏，分页下方留大片空白（33 篇共 7 页）
+  pageSize: 10,
   categoryId: null as string | null,
   tagId: null as string | null,
 });
@@ -323,7 +332,19 @@ const clearFilter = (type: string) => {
 
 const clearAllFilters = () => { queryParams.categoryId = null; queryParams.tagId = null; currentCategoryName.value = ''; currentTagName.value = ''; queryParams.pageIndex = 1; fetchArticles(); };
 
-const handlePageChange = () => { fetchArticles(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+// 翻页后滚回列表顶部（避开 60px 粘性顶栏）；数据回来后再滚，避免骨架高度塌陷时位置被钳制
+const scrollToListTop = () => {
+  const el = articleStreamRef.value;
+  if (!el) return;
+  const top = el.getBoundingClientRect().top + window.scrollY - 76;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: Math.max(top, 0), behavior: reduced ? 'auto' : 'smooth' });
+};
+const handlePageChange = async () => {
+  await fetchArticles();
+  await nextTick();
+  scrollToListTop();
+};
 const goToDetail = (id: string) => router.push(`/article/${id}`);
 const formatDate = (d: string) => { if (!d) return ''; const dt = new Date(d); return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`; };
 const formatCount = (n: number) => { if (n >= 10000) return (n / 10000).toFixed(1) + 'w'; if (n >= 1000) return (n / 1000).toFixed(1) + 'k'; return String(n); };
@@ -369,12 +390,17 @@ onMounted(async () => {
 
 <style scoped>
 .home-container { width: 100%; }
+/* 主列与侧栏顶部对齐、互不拉伸：行高由较高一列决定，矮列不被 stretch 撑高 */
+.home-row { align-items: flex-start; }
+.home-main-col, .home-sidebar-col { align-self: flex-start; min-width: 0; }
 
 /* Filter bar */
 .filter-status-bar { background: #fff; padding: 10px 16px; border-radius: 8px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: #86909c; border: 1px solid #f0f0f0; }
 
 /* ====== 文章卡片 ====== */ 
-.article-stream { display: flex; flex-direction: column; gap: 16px; }
+.article-stream { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 76px; transition: opacity .2s ease; }
+/* 翻页刷新中保留旧列表并弱化，避免高度塌陷与误点 */
+.article-stream.is-refreshing { opacity: .55; pointer-events: none; }
 .article-card {
   display: flex; background: #fff; border-radius: 10px; overflow: hidden;
   cursor: pointer; transition: all .25s ease;
@@ -419,11 +445,26 @@ onMounted(async () => {
 .stat-badge { display: flex; align-items: center; gap: 4px; font-size: 13px; color: #8a919f; font-weight: 500; }
 .stat-badge:hover { color: #1e80ff; }
 
-/* Pagination */
-.pagination-wrapper { margin-top: 20px; display: flex; justify-content: center; }
+/* Pagination：紧跟列表，不设 min-height，不留空白带 */
+.pagination-wrapper { margin-top: 8px; display: flex; justify-content: center; max-width: 100%; }
+.pagination-wrapper :deep(.el-pagination) { flex-wrap: wrap; justify-content: center; row-gap: 8px; }
 
 /* ====== 侧边栏 ====== */
-.home-sidebar { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 80px; }
+/* 侧栏内容（博主/分类/标签云/推荐/评论/站点信息）总高远超文章列：
+   粘性定位 + 限高内滚，使其不再撑高整行、分页下方不再留大片空白。
+   滚动条用门户变量，深色模式自动适配；padding 给卡片阴影留边避免裁切。 */
+.home-sidebar {
+  display: flex; flex-direction: column; gap: 16px;
+  position: sticky; top: 80px;
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto; overscroll-behavior: contain;
+  box-sizing: border-box; padding: 4px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--portal-border, #dcdfe6) transparent;
+}
+.home-sidebar::-webkit-scrollbar { width: 6px; }
+.home-sidebar::-webkit-scrollbar-thumb { background: var(--portal-border, #dcdfe6); border-radius: 3px; }
+.home-sidebar::-webkit-scrollbar-track { background: transparent; }
 
 .sidebar-card { border-radius: 10px; border: 1px solid #f0f0f0 !important; }
 .card-header { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: #1d2129; }
@@ -484,6 +525,8 @@ onMounted(async () => {
 .site-info-value { color: #1d2129; font-weight: 600; } 
 
 @media (max-width: 768px) {
+  /* 移动端侧栏本就隐藏，主列单列自然高度，分页紧跟列表 */
+  .pagination-wrapper { margin-top: 4px; }
   .article-card { flex-direction: column; }
   /* 移动端封面全宽统一 16:9，不再用固定高度 */
   .card-cover { width: 100%; aspect-ratio: 16 / 9; }
@@ -492,7 +535,7 @@ onMounted(async () => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .article-card, .cover-img, .cloud-tag { transition: none; }
+  .article-card, .cover-img, .cloud-tag, .article-stream { transition: none; }
   .article-card:hover, .article-card:hover .cover-img, .cloud-tag:hover { transform: none; }
   .skeleton-cover { animation: none; }
 } 
