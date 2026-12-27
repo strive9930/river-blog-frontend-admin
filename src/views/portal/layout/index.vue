@@ -3,7 +3,7 @@
     <PortalHeader @open-search="paletteRef?.open()" />
     <SearchPalette ref="paletteRef" />
 
-    <main class="portal-main">
+    <main class="portal-main" :class="{ 'is-home': isHome }">
       <router-view v-slot="{ Component }">
         <transition name="fade-transform" mode="out-in">
           <component :is="Component" />
@@ -71,7 +71,8 @@
 </template>
 
 <script setup lang="ts">
-import { defineAsyncComponent, ref, onUnmounted } from 'vue';
+import { computed, defineAsyncComponent, ref, onUnmounted } from 'vue';
+import { useRoute } from 'vue-router';
 import PortalHeader from './Header.vue';
 import SearchPalette from './SearchPalette.vue';
 import { isDark, initTheme, disposeTheme } from './theme';
@@ -82,6 +83,10 @@ import { useSiteStore } from '@/store/modules/site';
 const FooterAnimals = defineAsyncComponent(() => import('./FooterAnimals.vue'));
 
 const siteStore = useSiteStore();
+// 首页 Hero 需要真正全宽：首页时 main 取消 1200px 限宽与左右 padding，
+// 文章区改由 home 页自带的 .home-content 限宽居中；其他页面保持原容器。
+const route = useRoute();
+const isHome = computed(() => route.path === '/');
 const paletteRef = ref<InstanceType<typeof SearchPalette> | null>(null);
 
 // 同步初始化主题（本地偏好优先，否则跟随系统），避免首屏闪烁；
@@ -106,6 +111,7 @@ onUnmounted(disposeTheme);
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow-x: clip;
   background-color: var(--portal-bg);
   color: var(--portal-text);
   transition: background-color .25s ease, color .25s ease;
@@ -139,10 +145,17 @@ onUnmounted(disposeTheme);
 }
 .portal-main {
   flex: 1;
+  box-sizing: border-box;
   max-width: 1200px;
   margin: 20px auto;
   width: 100%;
   padding: 0 20px;
+}
+/* 首页：main 全宽无边距，Hero 以 100% 铺满视口宽（不含滚动条，无 100vw 溢出/白边） */
+.portal-main.is-home {
+  max-width: none;
+  margin: 0 auto;
+  padding: 0;
 }
 .portal-footer {
   text-align: center;

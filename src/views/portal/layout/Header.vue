@@ -79,7 +79,7 @@
               <el-avatar :size="32" :src="userAvatar || undefined" class="user-avatar">
                 {{ displayName.charAt(0).toUpperCase() }}
               </el-avatar>
-              <span class="user-name">{{ displayName }}</span>
+              <span class="user-name" :title="displayName">{{ displayName }}</span>
               <el-icon class="arrow-icon"><ArrowDown /></el-icon>
             </span>
             <template #dropdown>
@@ -321,12 +321,14 @@ const handleUserCommand = (cmd: string) => {
 .portal-header.is-hero-transparent .user-trigger:hover,
 .portal-header.is-hero-transparent .mobile-toggle:hover { background: rgba(255,255,255,.14); }
 .header-inner {
+  box-sizing: border-box;
+  width: 100%;
   max-width: 1200px;
   margin: 0 auto;
   height: 100%;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
   padding: 0 20px;
 }
 
@@ -343,11 +345,15 @@ const handleUserCommand = (cmd: string) => {
 .mobile-toggle:hover { background: var(--portal-hover, #f0f2f5); }
 
 .logo {
-  font-size: 22px;
+  font-size: 21px;
   font-weight: bold;
   color: var(--portal-text, #2c3e50);
   cursor: pointer;
-  margin-right: 40px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 34vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   display: flex;
   align-items: baseline;
@@ -362,18 +368,26 @@ const handleUserCommand = (cmd: string) => {
 
 /* 桌面导航 */
 .desktop-nav {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
   border-bottom: none !important;
   background: transparent;
+}
+/* 菜单项默认左右 20px padding 是导航挤压主因，收敛并允许收缩 */
+.desktop-nav :deep(.el-menu-item),
+.desktop-nav :deep(.el-sub-menu__title) {
+  padding: 0 13px;
+  font-size: 14.5px;
 }
 
 /* 右侧操作区 */
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-left: auto;
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 /* 搜索入口（命令面板触发器） */
@@ -381,7 +395,9 @@ const handleUserCommand = (cmd: string) => {
   display: flex;
   align-items: center;
   gap: 6px;
-  width: 180px;
+  width: clamp(118px, 13vw, 176px);
+  flex: 0 1 auto;
+  min-width: 0;
   height: 32px;
   padding: 0 10px;
   border: 1px solid var(--portal-border, #dcdfe6);
@@ -393,7 +409,7 @@ const handleUserCommand = (cmd: string) => {
   transition: border-color .2s, background-color .25s ease, color .25s ease;
 }
 .search-trigger:hover { border-color: var(--portal-accent, #1e80ff); }
-.search-trigger-text { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; }
+.search-trigger-text { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .search-trigger-kbd {
   font-family: inherit;
   font-size: 11px;
@@ -431,7 +447,7 @@ const handleUserCommand = (cmd: string) => {
 .user-name {
   font-size: 14px;
   color: var(--portal-text, #303133);
-  max-width: 80px;
+  max-width: clamp(44px, 7vw, 84px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -475,21 +491,38 @@ const handleUserCommand = (cmd: string) => {
   transform: translateY(-8px);
 }
 
-/* ========== 响应式 ========== */
-@media (max-width: 900px) {
-  .desktop-nav { display: none !important; }
-  .search-trigger { width: 130px; }
-  .search-trigger-kbd { display: none; }
-  .logo { font-size: 18px; margin-right: 0; }
+/* ========== 响应式（分级收敛，避免导航挤压）========== */
+@media (max-width: 1280px) {
   .logo-subtitle { display: none; }
-  .mobile-toggle { display: flex; }
+  .desktop-nav :deep(.el-menu-item),
+  .desktop-nav :deep(.el-sub-menu__title) { padding: 0 10px; }
+}
+@media (max-width: 1150px) {
+  .desktop-nav :deep(.el-menu-item),
+  .desktop-nav :deep(.el-sub-menu__title) { padding: 0 8px; font-size: 14px; }
+  /* 搜索框收成圆形图标按钮，把横向空间还给菜单 */
+  .search-trigger { width: 32px; padding: 0; justify-content: center; border-radius: 50%; }
+  .search-trigger-text, .search-trigger-kbd { display: none; }
+}
+@media (max-width: 1024px) {
+  .desktop-nav { display: none !important; }
+  .search-trigger { width: 150px; padding: 0 10px; justify-content: flex-start; border-radius: 16px; }
+  .search-trigger-text { display: block; }
+  .logo { font-size: 18px; max-width: 44vw; }
+  .mobile-toggle { display: flex; flex: 0 0 auto; }
   .mobile-nav-dropdown { display: block; }
 }
 @media (max-width: 600px) {
   .search-trigger { width: 32px; padding: 0; justify-content: center; border-radius: 50%; }
   .search-trigger-text { display: none; }
-  .header-inner { padding: 0 12px; }
-  .logo { font-size: 16px; }
+  .header-inner { padding: 0 12px; gap: 6px; }
+  .logo { font-size: 16px; max-width: 46vw; }
+  .user-name { max-width: 52px; }
+}
+@media (max-width: 420px) {
+  .rss-link { display: none; }
+  .user-name, .arrow-icon { display: none; }
+  .user-trigger { padding: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .slide-down-enter-active, .slide-down-leave-active,

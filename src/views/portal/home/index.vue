@@ -35,6 +35,7 @@
       </svg>
     </section>
 
+    <div class="home-content">
     <div ref="contentTopRef" class="home-content-anchor" aria-hidden="true" />
     <el-row :gutter="30" class="home-row">
       <!-- ====== 左侧文章流 ====== -->
@@ -300,6 +301,7 @@
         </aside>
       </el-col>
     </el-row>
+    </div>
   </div>
 </template>
 
@@ -510,19 +512,19 @@ onMounted(async () => {
 <style scoped>
 .home-container { width: 100%; }
 
-/* ====== 全屏 Hero ======
-   portal-main: max-width 1200 + padding 20 + margin-top 20；粘性导航高 60。
-   Hero 以 100vw 突破容器并上移 80px 垫到透明导航之下，高度占满视口。
-   横向溢出由 100vw 含滚动条宽度可能引起，靠 margin 居中抵消并在容器上 clip。 */
-.home-container { overflow-x: clip; }
+/* ====== 全屏 Hero（美观优化版）======
+   根因回顾：旧版 Hero 在 1200px 容器内用 100vw+负边距突破，
+   但 .home-container 的 overflow-x:clip 把它裁回容器宽，左右露出门户底色白边；
+   且全局无 border-box，portal-main 实际宽 1240px 进一步偏移。
+   现版：layout 首页 main 全宽，Hero width:100% 真铺满（不含滚动条、无溢出），
+   文章区 .home-content 自带 1200px 限宽居中，横向裁剪只在全宽 wrapper 层。 */
 .home-hero {
   position: relative;
-  width: 100vw;
-  margin-left: calc(50% - 50vw);
-  margin-top: -80px;
-  margin-bottom: 26px;
+  width: 100%;
+  margin-top: -60px; /* 垫到 60px 粘性透明导航之下 */
+  margin-bottom: 30px;
   height: 100svh;
-  min-height: 560px;
+  min-height: 600px;
   max-height: 1080px;
   overflow: hidden;
   background: #050b24;
@@ -531,40 +533,41 @@ onMounted(async () => {
 }
 .hero-img {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  object-fit: cover; object-position: 68% center; display: block;
-  animation: hero-zoom 26s ease-in-out infinite alternate;
+  /* 宇航员在原图约 73% 横向位置：桌面完整保留右侧构图，缓慢缩放幅度收敛防裁切 */
+  object-fit: cover; object-position: 66% 42%; display: block;
+  animation: hero-zoom 30s ease-in-out infinite alternate;
 }
-@keyframes hero-zoom { from { transform: scale(1); } to { transform: scale(1.06); } }
+@keyframes hero-zoom { from { transform: scale(1); } to { transform: scale(1.03); } }
 .hero-overlay {
   position: absolute; inset: 0;
   background:
-    linear-gradient(90deg, rgba(3, 8, 28, .72) 0%, rgba(3, 8, 28, .42) 46%, rgba(3, 8, 28, .05) 78%),
-    linear-gradient(180deg, rgba(3, 8, 28, .45) 0%, transparent 26%, transparent 62%, rgba(3, 8, 28, .38) 100%);
+    linear-gradient(90deg, rgba(3, 8, 28, .66) 0%, rgba(3, 8, 28, .34) 44%, rgba(3, 8, 28, .02) 74%),
+    linear-gradient(180deg, rgba(3, 8, 28, .42) 0%, transparent 24%, transparent 64%, rgba(3, 8, 28, .30) 100%);
 }
 .hero-content {
   position: relative; z-index: 2;
-  max-width: 1200px; margin: 0 auto; height: 100%;
-  padding: 120px 24px 140px;
-  display: flex; flex-direction: column; justify-content: center;
   box-sizing: border-box;
+  width: 100%; max-width: 1200px; margin: 0 auto; height: 100%;
+  padding: 116px 24px 132px;
+  display: flex; flex-direction: column; justify-content: center;
 }
 .hero-eyebrow {
-  margin: 0 0 18px; font-size: 14px; letter-spacing: .14em;
+  margin: 0 0 16px; font-size: 13px; letter-spacing: .16em;
   color: #a5d8ff; font-weight: 600; text-shadow: 0 2px 12px rgba(0,0,0,.5);
 }
 .hero-title {
-  margin: 0; max-width: 720px;
-  font-size: clamp(34px, 5.2vw, 62px); line-height: 1.18; font-weight: 800;
-  letter-spacing: .01em; text-shadow: 0 4px 28px rgba(0,0,0,.55);
+  margin: 0; max-width: 640px;
+  font-size: clamp(30px, 3.8vw, 48px); line-height: 1.24; font-weight: 800;
+  letter-spacing: .01em; text-wrap: balance; text-shadow: 0 4px 28px rgba(0,0,0,.55);
 }
 .hero-subtitle {
-  margin: 22px 0 0; max-width: 620px;
-  font-size: clamp(15px, 1.6vw, 19px); line-height: 1.75; color: rgba(226, 238, 255, .92);
+  margin: 20px 0 0; max-width: 560px;
+  font-size: clamp(15px, 1.35vw, 17px); line-height: 1.75; color: rgba(226, 238, 255, .92);
   text-shadow: 0 2px 16px rgba(0,0,0,.55);
 }
-.hero-actions { display: flex; gap: 14px; margin-top: 36px; flex-wrap: wrap; }
+.hero-actions { display: flex; gap: 14px; margin-top: 32px; flex-wrap: wrap; }
 .hero-btn {
-  padding: 12px 30px; border-radius: 999px; font-size: 15px; font-weight: 600;
+  padding: 11px 28px; border-radius: 999px; font-size: 15px; font-weight: 600;
   cursor: pointer; transition: transform .2s ease, background .2s ease, border-color .2s ease;
 }
 .hero-btn-primary { border: 1px solid transparent; background: #1e80ff; color: #fff; box-shadow: 0 10px 28px rgba(30, 128, 255, .42); }
@@ -575,13 +578,13 @@ onMounted(async () => {
 }
 .hero-btn-ghost:hover { background: rgba(255,255,255,.22); transform: translateY(-2px); }
 .hero-scroll-hint {
-  position: absolute; z-index: 3; left: 50%; bottom: 96px; transform: translateX(-50%);
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  position: absolute; z-index: 3; left: 50%; bottom: 76px; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
   background: none; border: none; cursor: pointer; color: rgba(226,238,255,.9);
   font-size: 12px; letter-spacing: .22em; text-shadow: 0 2px 10px rgba(0,0,0,.6);
 }
 .hero-scroll-mouse {
-  width: 24px; height: 38px; border: 2px solid rgba(255,255,255,.75); border-radius: 14px;
+  width: 23px; height: 36px; border: 2px solid rgba(255,255,255,.75); border-radius: 14px;
   display: flex; justify-content: center; padding-top: 7px; box-sizing: border-box;
 }
 .hero-scroll-dot {
@@ -590,15 +593,20 @@ onMounted(async () => {
 }
 @keyframes hero-scroll-dot {
   0% { transform: translateY(0); opacity: 1; }
-  70% { transform: translateY(13px); opacity: 0; }
+  70% { transform: translateY(12px); opacity: 0; }
   100% { transform: translateY(0); opacity: 0; }
 }
 .hero-wave {
   position: absolute; z-index: 2; left: 0; right: 0; bottom: -1px;
-  width: 100%; height: clamp(56px, 9vw, 110px); display: block; pointer-events: none;
+  width: 100%; height: clamp(42px, 5.5vw, 80px); display: block; pointer-events: none;
 }
-.hero-wave-back { fill: var(--portal-bg, #f4f5f5); opacity: .38; }
+.hero-wave-back { fill: var(--portal-bg, #f4f5f5); opacity: .35; }
 .hero-wave-front { fill: var(--portal-bg, #f4f5f5); }
+/* 文章区限宽居中（与导航/页脚 1200px 对齐，含 border-box） */
+.home-content {
+  box-sizing: border-box;
+  width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 20px;
+}
 .home-content-anchor { height: 1px; }
 
 
@@ -806,14 +814,20 @@ onMounted(async () => {
 .site-info-value { color: var(--portal-text, #1d2129); font-weight: 600; }
 
 @media (max-width: 768px) {
-  .home-hero { height: 94svh; min-height: 520px; margin-bottom: 18px; }
-  .hero-img { object-position: 72% center; }
-  .hero-content { padding: 104px 20px 128px; justify-content: flex-end; }
-  .hero-title { font-size: clamp(30px, 9vw, 42px); }
-  .hero-subtitle { font-size: 15px; }
-  .hero-actions { margin-top: 28px; }
-  .hero-btn { padding: 11px 24px; }
-  .hero-scroll-hint { bottom: 78px; }
+  .home-hero { height: 92svh; min-height: 540px; margin-bottom: 20px; }
+  .hero-img { object-position: 70% 38%; }
+  .hero-overlay {
+    background:
+      linear-gradient(180deg, rgba(3, 8, 28, .38) 0%, transparent 30%, rgba(3, 8, 28, .58) 78%, rgba(3, 8, 28, .72) 100%);
+  }
+  .hero-content { padding: 100px 20px 118px; justify-content: flex-end; }
+  .hero-eyebrow { font-size: 12px; margin-bottom: 12px; }
+  .hero-title { font-size: clamp(27px, 7.6vw, 36px); line-height: 1.3; }
+  .hero-subtitle { font-size: 14.5px; margin-top: 14px; }
+  .hero-actions { margin-top: 24px; gap: 10px; }
+  .hero-btn { padding: 10px 22px; font-size: 14px; }
+  .hero-scroll-hint { bottom: 58px; }
+  .home-content { padding: 0 14px; }
   /* 移动端侧栏本就隐藏，主列单列自然高度，分页紧跟列表 */
   .pagination-wrapper { margin-top: 4px; }
   .article-card { flex-direction: column; }
