@@ -167,8 +167,32 @@ const userAvatar = computed(() => userStore.userInfo?.avatar || '');
 // 统计归档 / 标签墙为二期固定入口：后台导航未配置时前端补齐，已配置则不重复添加
 // 三期入口（鱼塘/里程碑/相册/设备）归入「探索」下拉：后台已有探索菜单则补进其子项，
 // 否则前端新建探索下拉；任一入口已在后台导航任意层级配置过则不重复添加。
+// 后台导航 linkUrl 归一：补前导斜杠、去尾斜杠、别名映射到规范路由，防菜单链接落入 404
+const navAliases: Record<string, string> = {
+  '/links': '/friend', '/friends': '/friend', '/friend-links': '/friend',
+  '/messages': '/wall', '/message': '/wall', '/records': '/record',
+  '/shuoshuo': '/record', '/albums': '/album', '/photos': '/album',
+  '/milestones': '/milestone', '/fish-pond': '/fishpond',
+  '/equipment': '/page/equipment', '/devices': '/page/equipment',
+  '/archive': '/archives', '/tag': '/tags', '/about-me': '/about',
+};
+const normalizeLink = (url: unknown): string => {
+  if (typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed || /^https?:\/\//i.test(trimmed)) return trimmed;
+  let path = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  if (path.length > 1) path = path.replace(/\/+$/, '');
+  return navAliases[path] || path;
+};
+const normalizeNavTree = (list: any[]): any[] =>
+  (Array.isArray(list) ? list : []).map((nav) => ({
+    ...nav,
+    linkUrl: normalizeLink(nav?.linkUrl),
+    children: Array.isArray(nav?.children) ? normalizeNavTree(nav.children) : nav?.children,
+  }));
+
 const ensurePortalEntries = (list: any[]): any[] => {
-  const result = Array.isArray(list) ? [...list] : [];
+  const result = normalizeNavTree(list);
   const hasLink = (path: string) =>
     result.some(
       (nav) =>
@@ -212,12 +236,13 @@ onMounted(async () => {
 
 const handleNavigate = (nav: any) => {
   // 下拉父项（如「探索」）无 linkUrl：移动端点父项不跳转，只展开其子项列表
-  if (!nav.linkUrl) return;
-  if (nav.linkUrl?.startsWith('http') || nav.target === '_blank') {
-    window.open(nav.linkUrl, nav.target);
+  const link = normalizeLink(nav?.linkUrl);
+  if (!link) return;
+  if (/^https?:\/\//i.test(link) || nav.target === '_blank') {
+    window.open(link, nav.target);
     return;
   }
-  router.push(nav.linkUrl);
+  router.push(link);
 };
 
 const handleUserCommand = (cmd: string) => {

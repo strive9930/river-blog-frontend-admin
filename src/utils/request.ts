@@ -32,6 +32,9 @@ const isPublicPortalPath = (path: string): boolean => {
   if (path === '/milestone') return true;
   if (path.startsWith('/page/')) return true;
   if (path === '/album' || path.startsWith('/album/')) return true;
+  // 别名/旧链接（与 router 重定向表一致，重定向前瞬时路径也按公开处理）
+  if (/^\/(explore|links|friends|messages|records|albums|milestones|fish-pond|equipment|archive|tag|categories|category)(\/|$)/.test(path)) return true;
+  if (path.startsWith('/static/') || path.startsWith('/post/') || path.startsWith('/posts/')) return true;
   return false;
 };
 

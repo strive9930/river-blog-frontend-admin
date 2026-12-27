@@ -14,8 +14,18 @@ NProgress.configure({ showSpinner: false });
 const whiteList = ['/login', '/register', '/404', '/401'];
 
 // Portal 前台公开路径 (无需 Token)
-const isPublicPortal = (path: string) => {
+const publicAliases = [
+  '/explore', '/links', '/friends', '/friend-links', '/messages', '/message',
+  '/records', '/shuoshuo', '/moments', '/albums', '/photos', '/gallery',
+  '/milestones', '/timeline', '/fish-pond', '/equipment', '/devices',
+  '/archive', '/tag', '/about-me', '/articles', '/blog', '/categories', '/category',
+];
+const isPublicPortal = (rawPath: string) => {
+  const path = rawPath.length > 1 ? rawPath.replace(/\/+$/, '') : rawPath;
   if (path === '/') return true;
+  if (publicAliases.includes(path)) return true;
+  if (path.startsWith('/category/') || path.startsWith('/tag/') || path.startsWith('/tags/')) return true;
+  if (path.startsWith('/static/') || path.startsWith('/post/') || path.startsWith('/posts/')) return true;
   if (path.startsWith('/article/')) return true;
   if (path.startsWith('/search')) return true;
   if (path === '/archives') return true;
@@ -106,7 +116,7 @@ router.beforeEach(async (to, from, next) => {
     }
   } else {
     // 没有 token 的情况
-    if (whiteList.indexOf(to.path) !== -1 || isPublicPortal(to.path)) {
+    if (whiteList.indexOf(to.path) !== -1 || isPublicPortal(to.path) || to.name === 'NotFound' || to.name === '404') {
       // 在免登录白名单或 Portal 公开路径，直接放行
       next();
     } else {

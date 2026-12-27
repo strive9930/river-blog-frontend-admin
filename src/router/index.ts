@@ -127,9 +127,60 @@ export const constantRoutes: Array<RouteRecordRaw> = [
       }
     ]
   },
+  // ==========================================
+  // 🔗 门户别名/旧链接重定向（防探索子项、外部深链落入 404）
+  // ==========================================
+  { path: '/explore', redirect: '/fishpond' },
+  { path: '/links', redirect: '/friend' },
+  { path: '/friends', redirect: '/friend' },
+  { path: '/friend-links', redirect: '/friend' },
+  { path: '/messages', redirect: '/wall' },
+  { path: '/message', redirect: '/wall' },
+  { path: '/records', redirect: '/record' },
+  { path: '/shuoshuo', redirect: '/record' },
+  { path: '/moments', redirect: '/record' },
+  { path: '/albums', redirect: '/album' },
+  { path: '/photos', redirect: '/album' },
+  { path: '/gallery', redirect: '/album' },
+  { path: '/milestones', redirect: '/milestone' },
+  { path: '/timeline', redirect: '/milestone' },
+  { path: '/fish-pond', redirect: '/fishpond' },
+  { path: '/equipment', redirect: '/page/equipment' },
+  { path: '/devices', redirect: '/page/equipment' },
+  { path: '/archive', redirect: '/archives' },
+  { path: '/tag', redirect: '/tags' },
+  { path: '/about-me', redirect: '/about' },
+  { path: '/articles', redirect: '/' },
+  { path: '/blog', redirect: '/' },
+  { path: '/categories', redirect: '/archives' },
+  { path: '/category', redirect: '/archives' },
+  {
+    path: '/category/:id',
+    redirect: (to) => ({ path: '/', query: { categoryId: String(to.params.id) } }),
+  },
+  {
+    path: '/tag/:id',
+    redirect: (to) => ({ path: '/', query: { tagId: String(to.params.id) } }),
+  },
+  {
+    path: '/tags/:id',
+    redirect: (to) => ({ path: '/', query: { tagId: String(to.params.id) } }),
+  },
+  {
+    path: '/static/:slug',
+    redirect: (to) => ({ path: `/page/${String(to.params.slug)}` }),
+  },
+  {
+    path: '/post/:id',
+    redirect: (to) => ({ path: `/article/${String(to.params.id)}` }),
+  },
+  {
+    path: '/posts/:id',
+    redirect: (to) => ({ path: `/article/${String(to.params.id)}` }),
+  },
   {
     path: '/404',
-    name: '404',
+    name: '404', 
     component: () => import('@/views/error/404.vue'),
     meta: { hidden: true }
   },
