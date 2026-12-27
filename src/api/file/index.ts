@@ -66,13 +66,72 @@ async function uploadWithRetry(makeFormData: () => FormData, url: string) {
   throw finalError
 }
 
-/** 上传图片（返回 URL 字符串） */
-export function uploadImage(file: File) {
-  return uploadWithRetry(() => {
+/**
+ * 统一解析上传响应中的图片地址（全入口共用，勿再各写一份取 url 逻辑）。
+ *
+ * 根源：axios 拦截器解包后返回的是 response.data 本体。后端 upload-image
+ * 有时返回纯 URL 字符串、有时返回 JSON，解包结果形态随之不同：
+ *   纯文本 URL   -> "https://.../x.jpg"（字符串，res.data 为 undefined）
+ *   JSON 字符串  -> "\"https://.../x.jpg\""，或 axios 已解析为字符串
+ *   JSON 文本    -> "{\"data\":\"https://...\"}"
+ *   { data: url } / { data: { url } } / { url } / 更深的 data 嵌套
+ *   Url / URL / fileUrl / imageUrl 等大小写变体亦兼容。
+ * 旧入口多按 res.data 是字符串或对象来三元取址，
+ * 纯字符串时 res.data 是 undefined，于是误报“上传未返回图片地址”，
+ * 实际图片已上传成功。只认 URL 形态的字符串，避免把错误文案当地址。
+ */
+export function extractUploadUrl(response: unknown, depth = 0): string {
+  if (depth > 6 || response == null) return ''
+  if (typeof response === 'string') {
+    const text = response.trim()
+    if (!text) return ''
+    if (text.startsWith('"') || text.startsWith('{') || text.startsWith('[')) {
+      try {
+        return extractUploadUrl(JSON.parse(text), depth + 1)
+      } catch {
+        // 解析失败再按纯文本判断（例如带引号的 URL）
+      }
+    }
+    const unquoted = text.replace(/^["']+|["']+$/g, '').trim()
+    return /^(https?:\/\/\S+|\/\S+|uploads\/\S+)$/i.test(unquoted) ? unquoted : ''
+  }
+  if (Array.isArray(response)) {
+    for (const item of response) {
+      const url = extractUploadUrl(item, depth + 1)
+      if (url) return url
+    }
+    return ''
+  }
+  if (typeof response === 'object') {
+    const record = response as Record<string, unknown>
+    // 先直取地址字段，再下钻 data/result 等包裹层
+    const keys = [
+      'url', 'Url', 'URL', 'fileUrl', 'FileUrl', 'imageUrl', 'ImageUrl',
+      'path', 'Path', 'data', 'Data', 'result', 'Result', 'value', 'Value',
+    ]
+    for (const key of keys) {
+      if (key in record) {
+        const url = extractUploadUrl(record[key], depth + 1)
+        if (url) return url
+      }
+    }
+  }
+  return ''
+}
+
+/**
+ * 上传图片。返回值已归一化为 { data: url, url }（解析不出地址时原样返回，
+ * 由调用方用 extractUploadUrl 复核并提示）；调用方统一用 extractUploadUrl 取址，
+ * 这样即使漏改某个入口，res.data 也不会再是 undefined。
+ */
+export async function uploadImage(file: File) {
+  const res = await uploadWithRetry(() => {
     const fd = new FormData()
     fd.append('file', file)
     return fd
   }, `${BASE}/upload-image`)
+  const url = extractUploadUrl(res)
+  return url ? { data: url, url } : res
 }
 
 /** 上传通用文件（返回文件 ID） */

@@ -57,7 +57,9 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => {
     const res = response.data;
-    if (res.success === false) {
+    // 纯文本响应（如 upload-image 返回纯 URL 字符串）时 res 是字符串，
+    // 原样解包返回，取址由 extractUploadUrl 统一兼容，勿在此假设对象形态。
+    if (res && typeof res === 'object' && res.success === false) {
       if (!(response.config as any)?.suppressErrorMessage) {
         ElMessage.error(res.message || '业务执行失败');
       }

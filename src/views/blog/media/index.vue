@@ -94,7 +94,7 @@ import { ref, watch, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Document } from '@element-plus/icons-vue';
 import { ApiPerms } from '@/constants/api-permissions';
-import { getFileList, uploadImage, deleteFile } from '@/api/file';
+import { getFileList, uploadImage, extractUploadUrl, deleteFile } from '@/api/file';
 
 const loading = ref(false);
 const total = ref(0);
@@ -144,7 +144,13 @@ const handleFileChange = async (e: Event) => {
 
   try {
     const res = await uploadImage(file);
-    ElMessage.success(`上传成功: ${res.data}`);
+    const url = extractUploadUrl(res);
+    if (!url) {
+      ElMessage.error('上传未返回图片地址，请重试');
+      fetchMedia();
+      return;
+    }
+    ElMessage.success(`上传成功: ${url}`);
     fetchMedia();
   } catch {
     /* 错误已在拦截器中处理 */

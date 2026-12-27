@@ -151,7 +151,7 @@ import {
   getAlbumsAdmin, createAlbum, updateAlbum, deleteAlbum,
   getAlbumPhotos, createAlbumPhoto, updateAlbumPhoto, deleteAlbumPhoto,
 } from '@/api/blog/album';
-import { uploadImage } from '@/api/file';
+import { uploadImage, extractUploadUrl } from '@/api/file';
 import ImageUploadField from '../components/ImageUploadField.vue';
 
 // ---------- 相册列表 ----------
@@ -338,7 +338,7 @@ const handleBatchChange = async (e: Event) => {
       }
       try {
         const res = await uploadImage(file);
-        const url = typeof res.data === 'string' ? res.data : res.data?.url;
+        const url = extractUploadUrl(res);
         if (!url) throw new Error('no url');
         await createAlbumPhoto({
           albumId: currentAlbum.value.id,

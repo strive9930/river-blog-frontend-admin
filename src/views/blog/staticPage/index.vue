@@ -111,7 +111,7 @@ import { ref, reactive, watch, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { ApiPerms } from '@/constants/api-permissions';
 import { getStaticPagesAdmin, getStaticPageAdmin, createStaticPage, updateStaticPage, deleteStaticPage } from '@/api/blog/staticPage';
-import { uploadImage as uploadImageApi } from '@/api/file';
+import { uploadImage as uploadImageApi, extractUploadUrl } from '@/api/file';
 import { MdEditor } from 'md-editor-v3';
 import type { ToolbarNames } from 'md-editor-v3';
 import 'md-editor-v3/lib/style.css';
@@ -264,7 +264,7 @@ const onUploadImg = async (files: Array<File>, callback: (urls: Array<string>) =
     if (file.size > 5 * 1024 * 1024) { ElMessage.warning(`图片过大 (${(file.size / 1024 / 1024).toFixed(1)}MB)，限制 5MB`); continue; }
     try {
       const res = await uploadImageApi(file);
-      const url = typeof res.data === 'string' ? res.data : res.data?.url;
+      const url = extractUploadUrl(res);
       if (url) urls.push(url);
     } catch { /* 拦截器已提示 */ }
   }

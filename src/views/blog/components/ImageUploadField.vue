@@ -35,7 +35,7 @@
 // 模式与媒体管理页一致；项目此前无现成图片上传组件，故抽此共享字段供三期页面复用）。
 import { ref } from 'vue';
 import { ElMessage } from 'element-plus';
-import { uploadImage } from '@/api/file';
+import { uploadImage, extractUploadUrl } from '@/api/file';
 
 withDefaults(defineProps<{ modelValue: string; placeholder?: string }>(), {
   placeholder: '图片 URL，或点击右侧上传',
@@ -70,7 +70,7 @@ const handleFileChange = async (e: Event) => {
   uploading.value = true;
   try {
     const res = await uploadImage(file);
-    const url = typeof res.data === 'string' ? res.data : res.data?.url;
+    const url = extractUploadUrl(res);
     if (!url) { ElMessage.error('上传未返回图片地址，请重试'); return; }
     emit('update:modelValue', url);
     ElMessage.success('图片已上传');

@@ -170,7 +170,7 @@ import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { ApiPerms } from '@/constants/api-permissions';
 import api from '@/utils/request';
-import { uploadImage as uploadImageApi } from '@/api/file';
+import { uploadImage as uploadImageApi, extractUploadUrl } from '@/api/file';
 
 import { MdEditor } from 'md-editor-v3';
 import type { Themes, ToolbarNames } from 'md-editor-v3';
@@ -328,7 +328,11 @@ const uploadImage = async (file: File): Promise<string | null> => {
   try {
     uploadingCount.value++;
     const res = await uploadImageApi(file);
-    const url = res.data as string;
+    const url = extractUploadUrl(res);
+    if (!url) {
+      ElMessage.error('上传未返回图片地址，请重试');
+      return null;
+    }
     ElMessage.success({ message: `图片已上传`, duration: 1000, showClose: false });
     return url;
   } catch {

@@ -42,7 +42,7 @@ import { ref, computed, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useUserStore } from '@/store/modules/user';
 import { useSiteStore } from '@/store/modules/site';
-import { uploadImage } from '@/api/file';
+import { uploadImage, extractUploadUrl } from '@/api/file';
 
 const userStore = useUserStore();
 const siteStore = useSiteStore();
@@ -63,13 +63,6 @@ onMounted(() => {
 const triggerUpload = () => {
   if (uploading.value) return;
   fileInputRef.value?.click();
-};
-
-// 文件服务 upload-image 返回形态兼容：纯 URL 字符串 / { data: url } / { data: { url } }
-const extractUrl = (res: any): string => {
-  if (typeof res === 'string') return res;
-  if (typeof res?.data === 'string') return res.data;
-  return res?.data?.url || res?.url || '';
 };
 
 const syncAuthorAvatar = (avatar: string) => {
@@ -96,7 +89,7 @@ const handleFileChange = async (e: Event) => {
   uploading.value = true;
   try {
     const res = await uploadImage(file);
-    const url = extractUrl(res);
+    const url = extractUploadUrl(res);
     if (!url) {
       ElMessage.error('上传未返回图片地址，请重试');
       return;
