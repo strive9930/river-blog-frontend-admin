@@ -5,7 +5,7 @@
       :closable="false"
       show-icon
       style="margin-bottom: 20px;"
-      title="预置 slug 说明：about = 门户「关于我」页（编辑时同屏可改作者姓名/头衔/简介/头像/社交链接与 Markdown 正文，保存后关于页与首页侧边栏同步），equipment = 门户「设备」页内容。请保持这两个 slug 不变（改名或删除会导致对应门户页无内容）；其他 slug 为自定义静态页。"
+      title="预置 slug 说明：about = 门户「关于我」页（编辑时同屏可改作者姓名/头衔/简介/头像/社交链接、首页 Hero 标题/副标题/背景图与 Markdown 正文，保存后关于页、首页侧边栏与全屏 Hero 同步），equipment = 门户「设备」页内容。请保持这两个 slug 不变（改名或删除会导致对应门户页无内容）；其他 slug 为自定义静态页。"
     />
 
     <el-card class="box-card" shadow="hover" style="margin-bottom: 20px;">
@@ -129,6 +129,36 @@
               <span v-else class="hint">已达 10 条上限</span>
             </div>
           </el-form-item>
+          <el-divider content-position="left">首页全屏 Hero（标题 / 副标题 / 背景图）</el-divider>
+          <el-row :gutter="16">
+            <el-col :span="12">
+              <el-form-item label="主标题">
+                <el-input v-model="authorForm.heroTitle" placeholder="如：在星辰与代码之间，记录每一次探索（留空用默认）" maxlength="80" show-word-limit />
+              </el-form-item>
+              <el-form-item label="副标题">
+                <el-input v-model="authorForm.heroSubtitle" type="textarea" :rows="2" placeholder="一句话副标题（留空用作者简介/默认）" maxlength="200" show-word-limit />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="背景图">
+                <div class="hero-edit">
+                  <img v-if="authorForm.heroImageUrl" :src="authorForm.heroImageUrl" alt="Hero 背景图预览" class="hero-preview" />
+                  <div v-else class="hero-preview hero-preview-default">内置原创星空宇航员图</div>
+                  <div class="hero-edit-actions">
+                    <el-button size="small" :loading="heroUploading" :disabled="heroUploading" @click="triggerHeroUpload">
+                      {{ authorForm.heroImageUrl ? '更换背景图' : '上传背景图' }}
+                    </el-button>
+                    <el-button v-if="authorForm.heroImageUrl" size="small" :disabled="heroUploading" @click="authorForm.heroImageUrl = ''">恢复内置图</el-button>
+                    <input ref="heroInputRef" type="file" accept=".jpg,.jpeg,.png,.webp" style="display: none" @change="handleHeroChange" />
+                  </div>
+                </div>
+              </el-form-item>
+              <el-form-item label="图片地址">
+                <el-input v-model="authorForm.heroImageUrl" placeholder="留空=内置图；或 /uploads/… / https://… 图片地址" maxlength="1000" />
+              </el-form-item>
+              <p class="hint hero-hint">建议 1920×1080 横图、WebP 且小于 500KB，左侧留白便于叠加标题；保存后首页立即同步。</p>
+            </el-col>
+          </el-row>
           <el-divider content-position="left">关于页正文（Markdown）</el-divider>
         </template>
         <el-form-item label="正文" prop="content">
@@ -252,6 +282,9 @@ const authorForm = reactive({
   authorTitle: '',
   authorBio: '',
   socialLinks: [] as { platform: string; url: string }[],
+  heroTitle: '',
+  heroSubtitle: '',
+  heroImageUrl: '',
 });
 const avatarInputRef = ref<HTMLInputElement>();
 const avatarUploading = ref(false);
@@ -264,6 +297,9 @@ const loadAuthorForm = async () => {
     authorForm.authorName = d.authorName || '';
     authorForm.authorTitle = d.authorTitle || '';
     authorForm.authorBio = d.authorBio || '';
+    authorForm.heroTitle = d.heroTitle || '';
+    authorForm.heroSubtitle = d.heroSubtitle || '';
+    authorForm.heroImageUrl = d.heroImageUrl || '';
     authorForm.socialLinks = Array.isArray(d.socialLinks)
       ? d.socialLinks.map((l: any) => ({ platform: l.platform || '', url: l.url || '' }))
       : [];
@@ -315,8 +351,46 @@ const handleClearAvatar = async () => {
   }
 };
 
+const heroInputRef = ref<HTMLInputElement>();
+const heroUploading = ref(false);
+const triggerHeroUpload = () => {
+  if (!heroUploading.value) heroInputRef.value?.click();
+};
+const handleHeroChange = async (e: Event) => {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file || heroUploading.value) return;
+  const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+  if (!allowed.includes(file.type)) {
+    ElMessage.warning(`不支持的格式: ${file.type || '未知'}，请选择 JPG/PNG/WebP 图片`);
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    ElMessage.warning(`图片过大 (${(file.size / 1024 / 1024).toFixed(1)}MB)，限制 5MB；建议压缩为 WebP 小于 500KB`);
+    return;
+  }
+  heroUploading.value = true;
+  try {
+    const res = await uploadImageApi(file);
+    const url = extractUploadUrl(res);
+    if (!url) { ElMessage.error('上传未返回图片地址，请重试'); return; }
+    authorForm.heroImageUrl = url;
+    ElMessage.success('Hero 背景图已上传，点击保存后首页同步');
+  } catch { /* 拦截器已提示 */ } finally {
+    heroUploading.value = false;
+  }
+};
+
 const validateAuthorForm = (): string => {
   if (!authorForm.authorName.trim()) return '作者姓名不能为空';
+  const heroImageUrl = authorForm.heroImageUrl.trim();
+  if (heroImageUrl && !/^(\/uploads\/|https?:\/\/)/i.test(heroImageUrl)) {
+    return 'Hero 图片地址须为上传图片地址（/uploads/…）或 http/https 图片地址，留空使用内置图';
+  }
+  if (heroImageUrl && /\.(svg|html?|js)(\?|#|$)/i.test(heroImageUrl)) {
+    return 'Hero 图片只支持 jpg/png/webp 等位图格式';
+  }
   for (const link of authorForm.socialLinks) {
     const platform = link.platform.trim();
     const url = link.url.trim();
@@ -393,12 +467,18 @@ const submitForm = async () => {
         authorTitle: authorForm.authorTitle.trim(),
         authorBio: authorForm.authorBio.trim(),
         socialLinks,
+        heroTitle: authorForm.heroTitle.trim(),
+        heroSubtitle: authorForm.heroSubtitle.trim(),
+        heroImageUrl: authorForm.heroImageUrl.trim(),
       });
       siteStore.setAuthorProfile({
         authorName: authorForm.authorName.trim(),
         authorTitle: authorForm.authorTitle.trim(),
         authorBio: authorForm.authorBio.trim(),
         socialLinks,
+        heroTitle: authorForm.heroTitle.trim(),
+        heroSubtitle: authorForm.heroSubtitle.trim(),
+        heroImageUrl: authorForm.heroImageUrl.trim(),
       });
     }
     if (formData.id) {
@@ -443,6 +523,18 @@ onMounted(() => fetchData());
 .social-row { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
 .social-platform { width: 200px; flex-shrink: 0; }
 .social-url { flex: 1; }
+.hero-edit { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.hero-preview {
+  width: 240px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px;
+  border: 1px solid #dcdfe6; background: #050b24;
+}
+.hero-preview-default {
+  display: flex; align-items: center; justify-content: center;
+  color: #a5d8ff; font-size: 13px;
+  background: linear-gradient(135deg, #050b24, #12306e);
+}
+.hero-edit-actions { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.hero-hint { margin: -6px 0 12px 90px; line-height: 1.6; }
 .md-wrapper {
   width: 100%;
   height: 52vh;

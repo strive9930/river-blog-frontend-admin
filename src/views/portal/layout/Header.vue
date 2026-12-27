@@ -1,5 +1,5 @@
 <template>
-  <header class="portal-header">
+  <header class="portal-header" :class="{ 'is-hero-transparent': heroTransparent }">
     <div class="header-inner">
       <!-- 移动端汉堡菜单 -->
       <div class="mobile-toggle" @click="mobileMenuOpen = !mobileMenuOpen">
@@ -126,7 +126,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { ArrowDown, Monitor, SwitchButton, Search, Moon, Sunny, User } from '@element-plus/icons-vue';
 import { getPublicNavigations } from '@/api/portal';
@@ -140,6 +140,17 @@ const router = useRouter();
 const route = useRoute();
 const userStore = useUserStore();
 const siteStore = useSiteStore();
+
+// 首页 Hero 顶部透明导航：仅首页且未滚动过 Hero（且移动菜单未展开）时透明叠加，
+// 滚动后/其他页面/展开移动菜单时恢复实底，保证可读性。
+const scrolledPastHero = ref(false);
+const updateHeroScroll = () => {
+  scrolledPastHero.value = window.scrollY > Math.max(window.innerHeight - 140, 320);
+};
+const heroTransparent = computed(
+  () => route.path === '/' && !scrolledPastHero.value && !mobileMenuOpen.value,
+);
+watch(() => route.path, () => updateHeroScroll());
 
 const navList = ref<any[]>([]);
 const activeIndex = ref('');
@@ -228,6 +239,9 @@ const ensurePortalEntries = (list: any[]): any[] => {
 };
 
 onMounted(async () => {
+  updateHeroScroll();
+  window.addEventListener('scroll', updateHeroScroll, { passive: true });
+  window.addEventListener('resize', updateHeroScroll, { passive: true });
   try {
     const res = await getPublicNavigations();
     navList.value = ensurePortalEntries(res.data);
@@ -235,6 +249,11 @@ onMounted(async () => {
     console.error('获取导航失败');
     navList.value = ensurePortalEntries([]);
   }
+});
+
+onUnmounted(() => {
+  window.removeEventListener('scroll', updateHeroScroll);
+  window.removeEventListener('resize', updateHeroScroll);
 });
 
 const handleNavigate = (nav: any) => {
@@ -270,7 +289,37 @@ const handleUserCommand = (cmd: string) => {
   top: 0;
   z-index: 100;
   box-shadow: 0 1px 3px rgba(18, 18, 18, 0.1);
+  transition: background-color .3s ease, border-color .3s ease, box-shadow .3s ease, color .3s ease;
 }
+/* 首页 Hero 顶部：透明叠加在星空图上，文字转白；滚动过 Hero 后恢复上方实底 */
+.portal-header.is-hero-transparent {
+  background-color: transparent;
+  border-bottom-color: transparent;
+  box-shadow: none;
+  color: #fff;
+}
+.portal-header.is-hero-transparent .logo,
+.portal-header.is-hero-transparent .logo-subtitle,
+.portal-header.is-hero-transparent .mobile-toggle,
+.portal-header.is-hero-transparent .user-name { color: #fff; }
+.portal-header.is-hero-transparent .logo-subtitle { color: rgba(226, 238, 255, .82); }
+.portal-header.is-hero-transparent .desktop-nav :deep(.el-menu-item),
+.portal-header.is-hero-transparent .desktop-nav :deep(.el-sub-menu__title) { color: rgba(255,255,255,.92) !important; }
+.portal-header.is-hero-transparent .desktop-nav :deep(.el-menu-item:hover),
+.portal-header.is-hero-transparent .desktop-nav :deep(.el-sub-menu__title:hover) { background: rgba(255,255,255,.14) !important; color: #fff !important; }
+.portal-header.is-hero-transparent .desktop-nav :deep(.el-menu-item.is-active) { color: #7dd3fc !important; }
+.portal-header.is-hero-transparent .search-trigger {
+  background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.38); color: rgba(255,255,255,.9);
+  backdrop-filter: blur(8px);
+}
+.portal-header.is-hero-transparent .search-trigger-kbd {
+  background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.38); color: #fff;
+}
+.portal-header.is-hero-transparent .dark-toggle {
+  background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.38); color: #fff;
+}
+.portal-header.is-hero-transparent .user-trigger:hover,
+.portal-header.is-hero-transparent .mobile-toggle:hover { background: rgba(255,255,255,.14); }
 .header-inner {
   max-width: 1200px;
   margin: 0 auto;
@@ -444,6 +493,6 @@ const handleUserCommand = (cmd: string) => {
 }
 @media (prefers-reduced-motion: reduce) {
   .slide-down-enter-active, .slide-down-leave-active,
-  .mobile-toggle, .search-trigger, .rss-link, .user-trigger { transition: none; }
+  .portal-header, .mobile-toggle, .search-trigger, .rss-link, .user-trigger { transition: none; }
 }
 </style>

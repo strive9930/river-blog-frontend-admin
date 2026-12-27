@@ -1,5 +1,41 @@
 <template>
   <div class="home-container">
+    <!-- ====== 全屏 Hero：原创星空地球宇航员图，后台可换图/标题/副标题 ======
+         突破 portal-main 的 1200px 容器全宽展示，并上移至透明导航之下；
+         不改 layout/index.vue，避免与页脚趴边动物改动冲突。 -->
+    <section class="home-hero" aria-label="首页主视觉">
+      <img
+        class="hero-img"
+        :src="heroSrc"
+        :srcset="heroSrcset"
+        sizes="100vw"
+        :alt="heroTitleText"
+        fetchpriority="high"
+        decoding="async"
+        @error="onHeroError"
+      />
+      <div class="hero-overlay" aria-hidden="true" />
+      <div class="hero-content">
+        <p class="hero-eyebrow">{{ siteStore.authorName }}<span v-if="siteStore.authorTitle"> · {{ siteStore.authorTitle }}</span></p>
+        <h1 class="hero-title">{{ heroTitleText }}</h1>
+        <p class="hero-subtitle">{{ heroSubtitleText }}</p>
+        <div class="hero-actions">
+          <button type="button" class="hero-btn hero-btn-primary" @click="scrollToContent">开始阅读</button>
+          <button type="button" class="hero-btn hero-btn-ghost" @click="router.push('/about')">关于我</button>
+        </div>
+      </div>
+      <button type="button" class="hero-scroll-hint" aria-label="向下滚动查看文章" @click="scrollToContent">
+        <span class="hero-scroll-mouse" aria-hidden="true"><span class="hero-scroll-dot" /></span>
+        <span>向下滚动</span>
+      </button>
+      <!-- 底部波浪过渡到内容区底色（深浅色走门户变量） -->
+      <svg class="hero-wave" viewBox="0 0 1440 110" preserveAspectRatio="none" aria-hidden="true">
+        <path class="hero-wave-back" d="M0,64 C240,110 480,18 720,48 C960,78 1200,110 1440,54 L1440,110 L0,110 Z" />
+        <path class="hero-wave-front" d="M0,84 C260,44 520,96 780,76 C1040,56 1240,88 1440,72 L1440,110 L0,110 Z" />
+      </svg>
+    </section>
+
+    <div ref="contentTopRef" class="home-content-anchor" aria-hidden="true" />
     <el-row :gutter="30" class="home-row">
       <!-- ====== 左侧文章流 ====== -->
       <el-col :xs="24" :sm="24" :md="17" :lg="18" class="home-main-col">
@@ -34,18 +70,18 @@
 
           <template v-else>
           <article
-            v-for="(item, index) in articles"
+            v-for="item in articles"
             :key="item.id"
             class="article-card"
             @click="goToDetail(item.id)"
           >
             <div class="card-cover" v-if="item.coverUrl">
-              <!-- 首图在首屏内 eager，其余原生懒加载；容器固定比例占位，图片加载/失败都不改变布局 -->
+              <!-- Hero 占满首屏，文章封面全部原生懒加载；容器固定比例占位，加载/失败不改变布局 -->
               <img
                 class="cover-img"
                 :src="item.coverUrl"
                 :alt="item.title || ''"
-                :loading="index === 0 ? 'eager' : 'lazy'"
+                loading="lazy"
                 decoding="async"
                 @error="onCoverError"
               />
@@ -295,6 +331,30 @@ const tagTotal = ref(0);
 const commentTotal = ref(0); 
 
 const articleStreamRef = ref<HTMLElement | null>(null);
+const contentTopRef = ref<HTMLElement | null>(null);
+
+// Hero 文案/图片：后台配置优先，空值回退原创默认；自定义图加载失败回退内置图
+const heroTitleText = computed(() => siteStore.heroTitle?.trim() || '在星辰与代码之间，记录每一次探索');
+const heroSubtitleText = computed(
+  () => siteStore.heroSubtitle?.trim() || siteStore.authorBio?.trim() || '专注 .NET 微服务与 Vue 3 前端生态',
+);
+const heroCustomFailed = ref(false);
+watch(() => siteStore.heroImageUrl, () => { heroCustomFailed.value = false; });
+const useCustomHero = computed(() => !!siteStore.heroImageUrl?.trim() && !heroCustomFailed.value);
+const heroSrc = computed(() => (useCustomHero.value ? siteStore.heroImageUrl : '/hero/hero-astronaut-1280.webp'));
+const heroSrcset = computed(() =>
+  useCustomHero.value
+    ? undefined
+    : '/hero/hero-astronaut-768.webp 768w, /hero/hero-astronaut-1280.webp 1280w, /hero/hero-astronaut-1920.webp 1920w',
+);
+const onHeroError = () => { if (useCustomHero.value) heroCustomFailed.value = true; };
+const scrollToContent = () => {
+  const el = contentTopRef.value;
+  if (!el) return;
+  const top = el.getBoundingClientRect().top + window.scrollY - 72;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: Math.max(top, 0), behavior: reduced ? 'auto' : 'smooth' });
+};
 
 const queryParams = reactive({
   pageIndex: 1,
@@ -449,6 +509,99 @@ onMounted(async () => {
 
 <style scoped>
 .home-container { width: 100%; }
+
+/* ====== 全屏 Hero ======
+   portal-main: max-width 1200 + padding 20 + margin-top 20；粘性导航高 60。
+   Hero 以 100vw 突破容器并上移 80px 垫到透明导航之下，高度占满视口。
+   横向溢出由 100vw 含滚动条宽度可能引起，靠 margin 居中抵消并在容器上 clip。 */
+.home-container { overflow-x: clip; }
+.home-hero {
+  position: relative;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-top: -80px;
+  margin-bottom: 26px;
+  height: 100svh;
+  min-height: 560px;
+  max-height: 1080px;
+  overflow: hidden;
+  background: #050b24;
+  color: #fff;
+  isolation: isolate;
+}
+.hero-img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: 68% center; display: block;
+  animation: hero-zoom 26s ease-in-out infinite alternate;
+}
+@keyframes hero-zoom { from { transform: scale(1); } to { transform: scale(1.06); } }
+.hero-overlay {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(90deg, rgba(3, 8, 28, .72) 0%, rgba(3, 8, 28, .42) 46%, rgba(3, 8, 28, .05) 78%),
+    linear-gradient(180deg, rgba(3, 8, 28, .45) 0%, transparent 26%, transparent 62%, rgba(3, 8, 28, .38) 100%);
+}
+.hero-content {
+  position: relative; z-index: 2;
+  max-width: 1200px; margin: 0 auto; height: 100%;
+  padding: 120px 24px 140px;
+  display: flex; flex-direction: column; justify-content: center;
+  box-sizing: border-box;
+}
+.hero-eyebrow {
+  margin: 0 0 18px; font-size: 14px; letter-spacing: .14em;
+  color: #a5d8ff; font-weight: 600; text-shadow: 0 2px 12px rgba(0,0,0,.5);
+}
+.hero-title {
+  margin: 0; max-width: 720px;
+  font-size: clamp(34px, 5.2vw, 62px); line-height: 1.18; font-weight: 800;
+  letter-spacing: .01em; text-shadow: 0 4px 28px rgba(0,0,0,.55);
+}
+.hero-subtitle {
+  margin: 22px 0 0; max-width: 620px;
+  font-size: clamp(15px, 1.6vw, 19px); line-height: 1.75; color: rgba(226, 238, 255, .92);
+  text-shadow: 0 2px 16px rgba(0,0,0,.55);
+}
+.hero-actions { display: flex; gap: 14px; margin-top: 36px; flex-wrap: wrap; }
+.hero-btn {
+  padding: 12px 30px; border-radius: 999px; font-size: 15px; font-weight: 600;
+  cursor: pointer; transition: transform .2s ease, background .2s ease, border-color .2s ease;
+}
+.hero-btn-primary { border: 1px solid transparent; background: #1e80ff; color: #fff; box-shadow: 0 10px 28px rgba(30, 128, 255, .42); }
+.hero-btn-primary:hover { background: #3b93ff; transform: translateY(-2px); }
+.hero-btn-ghost {
+  border: 1px solid rgba(255,255,255,.55); color: #fff;
+  background: rgba(255,255,255,.10); backdrop-filter: blur(8px);
+}
+.hero-btn-ghost:hover { background: rgba(255,255,255,.22); transform: translateY(-2px); }
+.hero-scroll-hint {
+  position: absolute; z-index: 3; left: 50%; bottom: 96px; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  background: none; border: none; cursor: pointer; color: rgba(226,238,255,.9);
+  font-size: 12px; letter-spacing: .22em; text-shadow: 0 2px 10px rgba(0,0,0,.6);
+}
+.hero-scroll-mouse {
+  width: 24px; height: 38px; border: 2px solid rgba(255,255,255,.75); border-radius: 14px;
+  display: flex; justify-content: center; padding-top: 7px; box-sizing: border-box;
+}
+.hero-scroll-dot {
+  width: 4px; height: 8px; border-radius: 4px; background: #fff;
+  animation: hero-scroll-dot 1.9s ease-in-out infinite;
+}
+@keyframes hero-scroll-dot {
+  0% { transform: translateY(0); opacity: 1; }
+  70% { transform: translateY(13px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 0; }
+}
+.hero-wave {
+  position: absolute; z-index: 2; left: 0; right: 0; bottom: -1px;
+  width: 100%; height: clamp(56px, 9vw, 110px); display: block; pointer-events: none;
+}
+.hero-wave-back { fill: var(--portal-bg, #f4f5f5); opacity: .38; }
+.hero-wave-front { fill: var(--portal-bg, #f4f5f5); }
+.home-content-anchor { height: 1px; }
+
+
 /* 主列与侧栏顶部对齐、互不拉伸：行高由较高一列决定，矮列不被 stretch 撑高 */
 .home-row { align-items: flex-start; }
 .home-main-col, .home-sidebar-col { align-self: flex-start; min-width: 0; }
@@ -653,6 +806,14 @@ onMounted(async () => {
 .site-info-value { color: var(--portal-text, #1d2129); font-weight: 600; }
 
 @media (max-width: 768px) {
+  .home-hero { height: 94svh; min-height: 520px; margin-bottom: 18px; }
+  .hero-img { object-position: 72% center; }
+  .hero-content { padding: 104px 20px 128px; justify-content: flex-end; }
+  .hero-title { font-size: clamp(30px, 9vw, 42px); }
+  .hero-subtitle { font-size: 15px; }
+  .hero-actions { margin-top: 28px; }
+  .hero-btn { padding: 11px 24px; }
+  .hero-scroll-hint { bottom: 78px; }
   /* 移动端侧栏本就隐藏，主列单列自然高度，分页紧跟列表 */
   .pagination-wrapper { margin-top: 4px; }
   .article-card { flex-direction: column; }
@@ -666,5 +827,8 @@ onMounted(async () => {
   .article-card, .cover-img, .cloud-tag, .article-stream, .sidebar-card, .social-link, .tag-toggle-icon { transition: none; }
   .article-card:hover, .article-card:hover .cover-img, .cloud-tag:hover, .sidebar-card:hover, .social-link:hover { transform: none; }
   .skeleton-cover { animation: none; }
+  .hero-img, .hero-scroll-dot { animation: none; }
+  .hero-btn { transition: none; }
+  .hero-btn:hover { transform: none; }
 } 
 </style>

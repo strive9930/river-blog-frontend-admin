@@ -14,6 +14,9 @@ export interface SiteConfig {
   icpNumber: string;
   siteStartDate: string;
   socialLinks: { platform: string; url: string }[];
+  heroTitle: string;
+  heroSubtitle: string;
+  heroImageUrl: string;
   thrivexBranding: boolean;
   sponsorName: string;
   sponsorUrl: string;
@@ -31,6 +34,10 @@ const defaults: SiteConfig = {
   socialLinks: [
     { platform: 'GitHub', url: 'https://github.com' }
   ],
+  // 首页 Hero 原创默认文案；heroImageUrl 空 = 内置原创星空宇航员图，后台可换
+  heroTitle: '在星辰与代码之间，记录每一次探索',
+  heroSubtitle: '专注 .NET 微服务与 Vue 3 前端生态，记录全栈开发实践与技术思考',
+  heroImageUrl: '',
   thrivexBranding: false,
   sponsorName: '',
   sponsorUrl: ''
@@ -52,6 +59,9 @@ export const useSiteStore = defineStore('site', {
     icpNumber: (state) => state.config.icpNumber,
     siteStartDate: (state) => state.config.siteStartDate,
     socialLinks: (state) => state.config.socialLinks,
+    heroTitle: (state) => state.config.heroTitle,
+    heroSubtitle: (state) => state.config.heroSubtitle,
+    heroImageUrl: (state) => state.config.heroImageUrl,
     thrivexBranding: (state) => state.config.thrivexBranding,
     sponsorName: (state) => state.config.sponsorName,
     sponsorUrl: (state) => state.config.sponsorUrl,
@@ -76,6 +86,9 @@ export const useSiteStore = defineStore('site', {
       if (typeof profile.authorTitle === 'string') this.config.authorTitle = profile.authorTitle;
       if (typeof profile.authorBio === 'string') this.config.authorBio = profile.authorBio;
       if (typeof profile.authorAvatar === 'string') this.config.authorAvatar = profile.authorAvatar;
+      if (typeof profile.heroTitle === 'string') this.config.heroTitle = profile.heroTitle;
+      if (typeof profile.heroSubtitle === 'string') this.config.heroSubtitle = profile.heroSubtitle;
+      if (typeof profile.heroImageUrl === 'string') this.config.heroImageUrl = profile.heroImageUrl;
       if (Array.isArray(profile.socialLinks)) {
         this.config.socialLinks = profile.socialLinks.filter(
           (l) => l && typeof l.platform === 'string' && typeof l.url === 'string' && l.platform && l.url,
@@ -101,6 +114,10 @@ export const useSiteStore = defineStore('site', {
           authorTitle: typeof data.authorTitle === 'string' ? data.authorTitle : undefined,
           authorBio: typeof data.authorBio === 'string' ? data.authorBio : undefined,
           socialLinks: Array.isArray(data.socialLinks) ? data.socialLinks : undefined,
+          // 旧后端无 Hero 字段时保留内置默认文案/图片
+          heroTitle: typeof data.heroTitle === 'string' ? data.heroTitle : undefined,
+          heroSubtitle: typeof data.heroSubtitle === 'string' ? data.heroSubtitle : undefined,
+          heroImageUrl: typeof data.heroImageUrl === 'string' ? data.heroImageUrl : undefined,
         });
       } catch {
         // 网络异常时保持首字母占位
