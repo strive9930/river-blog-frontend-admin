@@ -59,7 +59,7 @@
         >
           <!-- 骨架屏仅首屏无数据时显示；翻页保留旧列表，避免高度塌陷出大片空白 -->
           <template v-if="loading && articles.length === 0">
-            <div v-for="n in 6" :key="'skel'+n" class="article-card skeleton-card" aria-hidden="true">
+            <div v-for="n in 6" :key="'skel'+n" class="article-card skeleton-card" :class="n % 2 === 0 ? 'cover-right' : 'cover-left'" aria-hidden="true">
               <div class="card-cover skeleton-cover" />
               <div class="card-body">
                 <el-skeleton animated :rows="3" />
@@ -71,24 +71,27 @@
 
           <template v-else>
           <article
-            v-for="item in articles"
+            v-for="(item, index) in articles"
             :key="item.id"
             class="article-card"
+            :class="cardSideClass(index)"
             @click="goToDetail(item.id)"
           >
-            <div class="card-cover" v-if="item.coverUrl">
-              <!-- Hero 占满首屏，文章封面全部原生懒加载；容器固定比例占位，加载/失败不改变布局 -->
+            <div class="card-cover">
+              <!-- 大封面斜切卡：后台封面优先，无封面按分类自动生成原创主题封面；原生懒加载 -->
               <img
                 class="cover-img"
-                :src="item.coverUrl"
+                :src="coverSrc(item)"
                 :alt="item.title || ''"
                 loading="lazy"
                 decoding="async"
-                @error="onCoverError"
+                @error="onCoverError($event, item)"
               />
+              <span v-if="isPinned(item, index)" class="pin-badge">置顶</span>
+              <span v-if="item.categoryName" class="cover-cat">{{ item.categoryName }}</span>
             </div>
 
-            <div class="card-body" :class="{ 'no-cover': !item.coverUrl }">
+            <div class="card-body">
               <div class="card-main">
                 <h2 class="card-title">{{ item.title }}</h2>
                 <p class="card-summary">{{ item.summary || '作者很懒，没有写摘要...' }}</p>
@@ -382,10 +385,35 @@ const hasSiteInfo = computed(() =>
   || siteStore.runtimeDays > 0 || !!siteStore.icpNumber,
 );
 
-// 封面加载失败时隐藏破图，保留固定比例占位背景，不引发布局抖动
-const onCoverError = (e: Event) => {
-  (e.target as HTMLImageElement).style.display = 'none';
-}; 
+// 封面：后台 coverUrl 优先；无封面时按分类自动配原创主题封面（public/covers，
+// 每类 3 个变体按文章 id 哈希稳定选取），33 篇存量文章无需改库即全部有封面。
+const COVER_BY_CATEGORY: Record<string, string> = {
+  '后端开发': 'backend', '前端开发': 'frontend', '运维部署': 'ops',
+  '博客运营': 'blog', '随笔杂谈': 'essay',
+};
+const coverVariant = (item: any) => {
+  const seed = String(item?.id || item?.title || '');
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return (h % 3) + 1;
+};
+const autoCover = (item: any) =>
+  `/covers/${COVER_BY_CATEGORY[item?.categoryName] || 'default'}-${coverVariant(item)}.svg`;
+const coverSrc = (item: any) => item?.coverUrl?.trim() || autoCover(item);
+// 封面加载失败回退自动主题封面（只回退一次），不留破图、不引发布局抖动
+const onCoverError = (e: Event, item: any) => {
+  const img = e.target as HTMLImageElement;
+  if (img.dataset.fallback) { img.style.display = 'none'; return; }
+  img.dataset.fallback = '1';
+  img.src = autoCover(item);
+};
+// 左右交替：按全站序号（含分页偏移）决定封面侧，翻页后交替节奏连续
+const cardSideClass = (index: number) =>
+  ((queryParams.pageIndex - 1) * queryParams.pageSize + index) % 2 === 0 ? 'cover-left' : 'cover-right';
+// 置顶：模型暂无置顶字段，先兼容 isTop/isPinned 字段，并把无筛选时首篇标为置顶
+const isPinned = (item: any, index: number) =>
+  !!(item?.isTop || item?.isPinned || item?.pinned)
+  || (queryParams.pageIndex === 1 && index === 0 && !queryParams.categoryId && !queryParams.tagId);
 
 const fetchArticles = async () => {
   loading.value = true;
@@ -618,52 +646,67 @@ onMounted(async () => {
 .filter-status-bar { background: #fff; padding: 10px 16px; border-radius: 8px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: #86909c; border: 1px solid #f0f0f0; }
 
 /* ====== 文章卡片 ====== */ 
-.article-stream { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 76px; transition: opacity .2s ease; }
+.article-stream { display: flex; flex-direction: column; gap: 22px; scroll-margin-top: 76px; transition: opacity .2s ease; }
 /* 翻页刷新中保留旧列表并弱化，避免高度塌陷与误点 */
 .article-stream.is-refreshing { opacity: .55; pointer-events: none; }
+/* ====== 大封面斜切图文卡（左右交替）======
+   封面占卡片约 46% 并以 clip-path 斜切靠文字一侧；颜色走门户变量适配深色。 */
 .article-card {
-  display: flex; background: #fff; border-radius: 10px; overflow: hidden;
-  cursor: pointer; transition: all .25s ease;
-  border: 1px solid #f0f0f0;
+  display: flex; align-items: stretch; min-height: 216px;
+  background: var(--portal-surface, #fff); border-radius: 16px; overflow: hidden;
+  cursor: pointer; transition: transform .28s ease, box-shadow .28s ease;
+  border: 1px solid var(--portal-border, #eef0f3);
+  box-shadow: 0 2px 10px rgba(29, 33, 41, .04);
 }
-.article-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,.06); }
-.article-card:hover .card-title { color: #1e80ff; }
-
-/* 封面统一 3:2 比例占位（与原 240x160 一致），图片绝对定位填充，加载前后不改变卡片高度 */
+.article-card.cover-right { flex-direction: row-reverse; }
+.article-card:hover { transform: translateY(-4px); box-shadow: 0 16px 36px rgba(29, 33, 41, .13); }
+.article-card:hover .card-title { color: var(--portal-accent, #1e80ff); }
 .card-cover {
-  position: relative; width: 240px; aspect-ratio: 3 / 2; 
-  flex-shrink: 0; overflow: hidden;
-  background: linear-gradient(135deg, #f0f2f5 25%, #e8eaed 50%, #f0f2f5 75%);
+  position: relative; flex: 0 0 46%; min-height: 216px; overflow: hidden;
+  background: linear-gradient(135deg, var(--portal-surface-muted, #f0f2f5), var(--portal-hover, #e8eaed));
 }
+.article-card.cover-left .card-cover { clip-path: polygon(0 0, 100% 0, 88% 100%, 0 100%); }
+.article-card.cover-right .card-cover { clip-path: polygon(12% 0, 100% 0, 100% 100%, 0 100%); }
 .cover-img {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  object-fit: cover; display: block; transition: transform .4s;
+  object-fit: cover; display: block; transition: transform .55s ease;
 }
-.article-card:hover .cover-img { transform: scale(1.04); }
-/* 骨架封面与真实封面同尺寸同比例 */
+.article-card:hover .cover-img { transform: scale(1.07); }
+.pin-badge {
+  position: absolute; top: 14px; left: 14px; z-index: 2;
+  padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  color: #fff; background: linear-gradient(135deg, #f59e0b, #ef4444);
+  box-shadow: 0 4px 12px rgba(239, 68, 68, .35);
+}
+.article-card.cover-right .pin-badge { left: auto; right: 14px; }
+.cover-cat {
+  position: absolute; bottom: 14px; left: 14px; z-index: 2;
+  padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  color: #fff; background: rgba(10, 18, 38, .45); backdrop-filter: blur(6px);
+}
+.article-card.cover-right .cover-cat { left: auto; right: 14px; }
+/* 骨架卡与真实卡同尺寸同斜切 */
 .skeleton-card { cursor: default; }
 .skeleton-card:hover { transform: none; box-shadow: none; }
 .skeleton-cover { animation: skeleton-pulse 1.4s ease-in-out infinite; }
-@keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } } 
+@keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 
-.card-body { flex: 1; padding: 18px 20px; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
-.card-body.no-cover { padding-left: 24px; }
-
+.card-body { flex: 1; padding: 24px 26px 20px; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
 .card-main { flex: 1; }
-.card-title { font-size: 18px; font-weight: 600; color: #1d2129; margin: 0 0 8px; line-height: 1.45; transition: color .2s;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-summary { font-size: 14px; color: #86909c; line-height: 1.65; margin: 0;
+.card-title { font-size: 20px; font-weight: 700; color: var(--portal-text, #1d2129); margin: 0 0 10px; line-height: 1.45; transition: color .2s;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.card-summary { font-size: 14px; color: var(--portal-text-muted, #86909c); line-height: 1.7; margin: 0;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 
 /* 底部信息栏 */
-.card-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
-.footer-left { display: flex; gap: 14px; font-size: 12px; color: #8a919f; }
+.card-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; flex-wrap: wrap; gap: 8px; }
+.footer-left { display: flex; gap: 14px; font-size: 12px; color: var(--portal-text-muted, #8a919f); flex-wrap: wrap; }
 .footer-item { display: flex; align-items: center; gap: 3px; cursor: default; }
-.footer-item:hover { color: #1e80ff; }
+.footer-item:hover { color: var(--portal-accent, #1e80ff); }
 .footer-right { display: flex; gap: 10px; }
 
-.stat-badge { display: flex; align-items: center; gap: 4px; font-size: 13px; color: #8a919f; font-weight: 500; }
-.stat-badge:hover { color: #1e80ff; }
+.stat-badge { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--portal-text-muted, #8a919f); font-weight: 500; }
+.stat-badge:hover { color: var(--portal-accent, #1e80ff); }
 
 /* Pagination：紧跟列表，不设 min-height，不留空白带 */
 .pagination-wrapper { margin-top: 8px; display: flex; justify-content: center; max-width: 100%; }
@@ -830,11 +873,17 @@ onMounted(async () => {
   .home-content { padding: 0 14px; }
   /* 移动端侧栏本就隐藏，主列单列自然高度，分页紧跟列表 */
   .pagination-wrapper { margin-top: 4px; }
-  .article-card { flex-direction: column; }
-  /* 移动端封面全宽统一 16:9，不再用固定高度 */
-  .card-cover { width: 100%; aspect-ratio: 16 / 9; }
-  .card-body { padding: 14px 16px; }
-  .card-title { font-size: 16px; }
+  /* 移动端上下布局：封面全宽 16:9，底部斜切，左右交替在此统一为上图下文 */
+  .article-card, .article-card.cover-right { flex-direction: column; min-height: 0; }
+  .card-cover { flex: none; width: 100%; min-height: 0; aspect-ratio: 16 / 9; }
+  .article-card.cover-left .card-cover, .article-card.cover-right .card-cover {
+    clip-path: polygon(0 0, 100% 0, 100% 92%, 0 100%);
+  }
+  .article-card.cover-right .pin-badge { left: 14px; right: auto; }
+  .article-card.cover-right .cover-cat { left: 14px; right: auto; }
+  .card-body { padding: 16px 18px 14px; }
+  .card-title { font-size: 17px; }
+  .card-summary { -webkit-line-clamp: 2; }
 }
 
 @media (prefers-reduced-motion: reduce) {

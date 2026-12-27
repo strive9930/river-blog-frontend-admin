@@ -109,8 +109,16 @@
               </el-form-item>
             </el-col>
             <el-col :span="6">
-              <el-form-item label="封面图URL" prop="coverUrl">
-                <el-input v-model="form.coverUrl" placeholder="https://... (可拖拽图片到编辑器自动填充)" />
+              <el-form-item label="封面图" prop="coverUrl">
+                <div class="cover-field">
+                  <el-image v-if="form.coverUrl" class="cover-thumb" :src="form.coverUrl" fit="cover" :preview-src-list="[form.coverUrl]" preview-teleported />
+                  <div class="cover-actions">
+                    <el-button size="small" type="primary" plain :loading="uploadingCount > 0" @click="coverFileRef?.click()">上传封面</el-button>
+                    <el-button v-if="form.coverUrl" size="small" plain @click="form.coverUrl = ''">清除</el-button>
+                    <input ref="coverFileRef" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml" hidden @change="onCoverFile" />
+                  </div>
+                  <el-input v-model="form.coverUrl" placeholder="封面URL（留空则首页按分类自动生成）" />
+                </div>
               </el-form-item>
             </el-col>
             <el-col :span="6">
@@ -203,6 +211,7 @@ const formRef = ref();
 const mdEditorRef = ref();
 const mdWrapperRef = ref<HTMLElement>();
 const uploadingCount = ref(0);
+const coverFileRef = ref<HTMLInputElement | null>(null);
 const isDirty = ref(false);
 let initialContent = '';
 
@@ -352,6 +361,16 @@ const onUploadImg = async (files: Array<File>, callback: (urls: Array<string>) =
   if (urls.length > 0) callback(urls);
 };
 
+// 封面上传：复用文件服务上传（extractUploadUrl 已修复响应解析），成功后回填 coverUrl
+const onCoverFile = async (e: Event) => {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  const url = await uploadImage(file);
+  if (url) form.value.coverUrl = url;
+};
+
 // Ctrl+V 粘贴图片 — 兜底处理 (处理编辑器未能捕获的剪贴板图片)
 const onEditorPaste = async (e: ClipboardEvent) => {
   const items = e.clipboardData?.items;
@@ -463,4 +482,8 @@ kbd {
   background: #f5f7fa;
   margin-left: 4px;
 }
+
+.cover-field { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.cover-thumb { width: 120px; height: 80px; border-radius: 6px; border: 1px solid #e4e7ed; }
+.cover-actions { display: flex; gap: 8px; }
 </style>
