@@ -124,6 +124,13 @@ export const constantRoutes: Array<RouteRecordRaw> = [
         name: 'Dashboard',
         component: () => import('@/views/dashboard/index.vue'),
         meta: { title: '仪表盘', icon: 'Odometer' }
+      },
+      {
+        // 个人设置（头像上传）：静态路由，任何已登录用户可达，不依赖动态菜单分配
+        path: 'profile',
+        name: 'ProfileSettings',
+        component: () => import('@/views/system/profile/index.vue'),
+        meta: { title: '个人设置', icon: 'User' }
       }
     ]
   },

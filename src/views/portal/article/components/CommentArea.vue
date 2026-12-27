@@ -6,7 +6,9 @@
 
     <div class="comment-editor">
       <div class="editor-avatar">
-        <el-avatar :size="48" src="https://api.dicebear.com/7.x/identicon/svg?seed=guest" />
+        <el-avatar :size="48" :src="userStore.userInfo?.avatar || undefined">
+          {{ (userStore.userInfo?.realName || userStore.userInfo?.username || '?').charAt(0).toUpperCase() }}
+        </el-avatar>
       </div>
       <div class="editor-main">
         <!-- 评论提交需登录（后端 POST /api/blog/comment 为 Authorize）：
@@ -82,7 +84,9 @@ import { ref, reactive, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getPublicComments, submitPublicComment } from '@/api/portal'
+import { useUserStore } from '@/store/modules/user'
 
+const userStore = useUserStore()
 const route = useRoute()
 const router = useRouter()
 

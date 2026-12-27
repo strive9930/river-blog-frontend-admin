@@ -31,6 +31,11 @@
             <template #title>{{ menu.title }}</template>
           </el-menu-item>
         </template>
+        <!-- 个人设置固定入口：任何已登录用户可改自己头像，不依赖菜单分配 -->
+        <el-menu-item index="/admin/profile">
+          <el-icon><User /></el-icon>
+          <template #title>个人设置</template>
+        </el-menu-item>
       </el-menu>
     </el-aside>
 
@@ -48,7 +53,7 @@
           </el-button>
           <el-dropdown trigger="click" @command="handleCommand">
             <span class="user-trigger">
-              <el-avatar :size="28" class="user-avatar">
+              <el-avatar :size="28" :src="userStore.userInfo?.avatar || undefined" class="user-avatar">
                 {{ (userStore.userInfo?.realName || userStore.userInfo?.username || 'U').charAt(0).toUpperCase() }}
               </el-avatar>
               <span class="user-name">{{ userStore.userInfo?.realName || userStore.userInfo?.username || '用户' }}</span>
@@ -58,6 +63,9 @@
               <el-dropdown-menu>
                 <el-dropdown-item disabled class="dropdown-info">
                   <span style="color:#909399;font-size:12px">{{ userStore.userInfo?.username || '' }}</span>
+                </el-dropdown-item>
+                <el-dropdown-item command="profile" divided>
+                  <el-icon><User /></el-icon> 个人设置
                 </el-dropdown-item>
                 <el-dropdown-item command="logout" divided>
                   <el-icon><SwitchButton /></el-icon> 退出登录
@@ -88,7 +96,7 @@ import { onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useTabsStore } from '@/store/modules/tabs';
-import { Menu, Document, ArrowDown, HomeFilled, SwitchButton } from '@element-plus/icons-vue';
+import { Menu, Document, ArrowDown, HomeFilled, SwitchButton, User } from '@element-plus/icons-vue';
 import { useUserStore } from '@/store/modules/user';
 import TagsView from '@/components/TagsView/index.vue';
 
@@ -110,7 +118,9 @@ const resolvePath = (parentPath: string, childPath: string) => {
 };
 
 const handleCommand = (command: string) => {
-  if (command === 'logout') {
+  if (command === 'profile') {
+    router.push('/admin/profile');
+  } else if (command === 'logout') {
     localStorage.removeItem('token');
     userStore.resetToken(); 
     

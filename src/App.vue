@@ -3,11 +3,19 @@
 </template>
 
 <script setup lang="ts">
-// 只需要这一个路由出口，不需要任何多余代码
+import { onMounted } from 'vue';
+import { useSiteStore } from '@/store/modules/site';
+import { useUserStore } from '@/store/modules/user';
+
+// 启动时拉取作者公开头像（匿名）与本人资料头像（已登录），刷新后持久显示
+onMounted(() => {
+  useSiteStore().fetchAuthorProfile();
+  const userStore = useUserStore();
+  if (userStore.token) userStore.fetchMyProfile();
+});
 </script>
 
 <style>
-/* 清楚浏览器默认边距 */
 html, body, #app {
   margin: 0;
   padding: 0;

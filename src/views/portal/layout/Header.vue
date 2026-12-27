@@ -76,7 +76,7 @@
 
           <el-dropdown v-else trigger="click" @command="handleUserCommand">
             <span class="user-trigger">
-              <el-avatar :size="32" :src="userAvatar" class="user-avatar">
+              <el-avatar :size="32" :src="userAvatar || undefined" class="user-avatar">
                 {{ displayName.charAt(0).toUpperCase() }}
               </el-avatar>
               <span class="user-name">{{ displayName }}</span>
@@ -87,10 +87,13 @@
                 <el-dropdown-item disabled class="dropdown-info">
                   <span style="color:#909399;font-size:12px">{{ userStore.userInfo?.username || '' }}</span>
                 </el-dropdown-item>
-                <el-dropdown-item v-if="isAdmin" command="admin" divided>
+                <el-dropdown-item command="profile" divided>
+                  <el-icon><User /></el-icon> 个人设置
+                </el-dropdown-item>
+                <el-dropdown-item v-if="isAdmin" command="admin">
                   <el-icon><Monitor /></el-icon> 管理后台
                 </el-dropdown-item>
-                <el-dropdown-item command="logout" :divided="!isAdmin">
+                <el-dropdown-item command="logout" divided>
                   <el-icon><SwitchButton /></el-icon> 退出登录
                 </el-dropdown-item>
               </el-dropdown-menu>
@@ -125,7 +128,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { ArrowDown, Monitor, SwitchButton, Search, Moon, Sunny } from '@element-plus/icons-vue';
+import { ArrowDown, Monitor, SwitchButton, Search, Moon, Sunny, User } from '@element-plus/icons-vue';
 import { getPublicNavigations } from '@/api/portal';
 import { useUserStore } from '@/store/modules/user';
 import { useSiteStore } from '@/store/modules/site';
@@ -246,7 +249,9 @@ const handleNavigate = (nav: any) => {
 };
 
 const handleUserCommand = (cmd: string) => {
-  if (cmd === 'admin') {
+  if (cmd === 'profile') {
+    router.push('/admin/profile');
+  } else if (cmd === 'admin') {
     router.push('/admin/dashboard');
   } else if (cmd === 'logout') {
     localStorage.removeItem('token');

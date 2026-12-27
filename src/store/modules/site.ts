@@ -1,5 +1,6 @@
 // src/store/modules/site.ts
-// 站点全局配置 — 修改默认值即可更新全站显示
+// 站点全局配置；作者头像由后端 author-profile 提供（Admin 账号头像），
+// 未设置时为空，前端以作者名首字母占位，不再使用外部机器人图。
 import { defineStore } from 'pinia';
 
 export interface SiteConfig {
@@ -9,20 +10,19 @@ export interface SiteConfig {
   authorBio: string;
   authorAvatar: string;
   icpNumber: string;
-  siteStartDate: string; // ISO date string, e.g. "2017-01-01"
+  siteStartDate: string;
   socialLinks: { platform: string; url: string }[];
   thrivexBranding: boolean;
   sponsorName: string;
   sponsorUrl: string;
 }
 
-// 👇 修改这里即可更新全站配置
 const defaults: SiteConfig = {
   siteName: 'RiverLi.Blog',
   siteSubtitle: '',
   authorName: 'GuanWen Li',
   authorBio: '专注 .NET 微服务与 Vue 3 前端生态',
-  authorAvatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=riverli',
+  authorAvatar: '',
   icpNumber: '',
   siteStartDate: '',
   socialLinks: [
@@ -36,6 +36,7 @@ const defaults: SiteConfig = {
 export const useSiteStore = defineStore('site', {
   state: () => ({
     config: { ...defaults } as SiteConfig,
+    authorAvatarLoaded: false,
   }),
 
   getters: {
@@ -50,12 +51,34 @@ export const useSiteStore = defineStore('site', {
     thrivexBranding: (state) => state.config.thrivexBranding,
     sponsorName: (state) => state.config.sponsorName,
     sponsorUrl: (state) => state.config.sponsorUrl,
-
     runtimeDays: (state) => {
       if (!state.config.siteStartDate) return 0;
       const start = new Date(state.config.siteStartDate);
       const now = new Date();
       return Math.floor((now.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
     }
+  },
+
+  actions: {
+    setAuthorAvatar(avatar: string) {
+      this.config.authorAvatar = avatar || '';
+      this.authorAvatarLoaded = true;
+    },
+    // 匿名拉取作者头像；用原生 fetch 静默失败（旧后端未上线时不弹错误、不阻塞页面）
+    async fetchAuthorProfile(force = false) {
+      if (this.authorAvatarLoaded && !force) return this.config.authorAvatar;
+      try {
+        const res = await fetch('/api/identity/auth/author-profile', {
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) return this.config.authorAvatar;
+        const body = await res.json();
+        const avatar = body?.data?.avatar ?? body?.avatar ?? '';
+        this.setAuthorAvatar(typeof avatar === 'string' ? avatar : '');
+      } catch {
+        // 网络异常时保持首字母占位
+      }
+      return this.config.authorAvatar;
+    },
   },
 });

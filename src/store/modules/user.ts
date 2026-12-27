@@ -24,7 +24,8 @@ export const useUserStore = defineStore('user', {
         this.roles = loginData?.roles || [];
         this.userInfo = {
           username: loginData?.username,
-          realName: loginData?.realName
+          realName: loginData?.realName,
+          avatar: loginData?.avatar || ''
         };
 
         localStorage.setItem('token', tokenStr);
@@ -53,6 +54,46 @@ export const useUserStore = defineStore('user', {
         this.permissions = [];
         return [];
       }
+    },
+
+    // 拉取当前用户资料（含头像），刷新后恢复顶部头像；失败静默保留本地缓存
+    async fetchMyProfile() {
+      if (!this.token) return null;
+      try {
+        const res = await api.get('/api/identity/auth/my-profile');
+        const data = res.data || {};
+        this.userInfo = {
+          ...this.userInfo,
+          username: data.username || this.userInfo?.username,
+          realName: data.realName ?? this.userInfo?.realName,
+          avatar: data.avatar || '',
+        };
+        if (Array.isArray(data.roles) && data.roles.length > 0) {
+          this.roles = data.roles;
+          localStorage.setItem('roles', JSON.stringify(this.roles));
+        }
+        localStorage.setItem('userInfo', JSON.stringify(this.userInfo));
+        return data;
+      } catch {
+        return null;
+      }
+    },
+
+    setAvatar(avatar: string) {
+      this.userInfo = { ...this.userInfo, avatar: avatar || '' };
+      localStorage.setItem('userInfo', JSON.stringify(this.userInfo));
+    },
+
+    async updateMyAvatar(avatar: string) {
+      const res = await api.put('/api/identity/auth/my-avatar', { avatar });
+      this.setAvatar(res.data?.avatar ?? avatar);
+      return res.data;
+    },
+
+    async clearMyAvatar() {
+      const res = await api.delete('/api/identity/auth/my-avatar');
+      this.setAvatar('');
+      return res.data;
     },
 
     // 2. 获取用户基础信息

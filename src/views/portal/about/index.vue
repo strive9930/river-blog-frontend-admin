@@ -3,7 +3,9 @@
     <h2 class="page-title">🙋 {{ pageTitle }}</h2>
     <div class="about-card">
       <div class="about-avatar">
-        <el-avatar :size="96" :src="siteStore.authorAvatar" />
+        <el-avatar :size="96" :src="siteStore.authorAvatar || undefined" class="author-avatar">
+          {{ siteStore.authorName.charAt(0).toUpperCase() }}
+        </el-avatar>
       </div>
       <h3 class="about-name">{{ siteStore.authorName }}</h3>
       <p class="about-role">全栈工程师 / .NET & Vue 技术爱好者</p>
@@ -86,6 +88,7 @@ onMounted(async () => {
   transition: background-color .25s ease, border-color .25s ease;
 }
 .about-avatar { margin-bottom: 16px; }
+.author-avatar { font-size: 36px; }
 .about-name { font-size: 22px; color: var(--portal-text, #1d2129); margin: 0 0 4px; }
 .about-role { font-size: 14px; color: var(--portal-text-muted, #8a919f); margin: 0 0 24px; }
 .about-bio { text-align: left; font-size: 15px; line-height: 1.8; color: var(--portal-text-secondary, #4e5969); word-break: break-word; }

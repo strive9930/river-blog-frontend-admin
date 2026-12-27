@@ -98,7 +98,9 @@
           <!-- 博主卡片 -->
           <el-card class="sidebar-card profile-card" shadow="hover">
             <div class="profile-avatar">
-              <el-avatar :size="72" :src="siteStore.authorAvatar" />
+              <el-avatar :size="72" :src="siteStore.authorAvatar || undefined" class="author-avatar">
+                {{ siteStore.authorName.charAt(0).toUpperCase() }}
+              </el-avatar>
             </div>
             <h3 class="profile-name">{{ siteStore.authorName }}</h3>
             <p class="profile-bio">{{ siteStore.authorBio }}</p>
@@ -429,6 +431,7 @@ onMounted(async () => {
 /* 博主卡片 */
 .profile-card { text-align: center; padding: 10px 0; }
 .profile-avatar { margin-bottom: 10px; }
+.author-avatar { font-size: 28px; }
 .profile-name { margin: 0 0 4px; font-size: 17px; color: #1d2129; }
 .profile-bio { font-size: 12px; color: #8a919f; margin: 0 0 14px; padding: 0 8px; }
 .profile-stats { display: flex; justify-content: center; align-items: center; gap: 0; margin-bottom: 12px; }
