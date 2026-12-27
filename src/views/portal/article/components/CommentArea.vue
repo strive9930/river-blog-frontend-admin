@@ -9,26 +9,30 @@
         <el-avatar :size="48" src="https://api.dicebear.com/7.x/identicon/svg?seed=guest" />
       </div>
       <div class="editor-main">
-        <el-form ref="formRef" :model="formData" :rules="rules">
-          <el-row :gutter="20" style="margin-bottom: 15px;">
-            <el-col :span="12">
-              <el-form-item prop="nickName" style="margin-bottom: 0;">
-                <el-input v-model="formData.nickName" placeholder="怎么称呼您？(必填)" prefix-icon="User" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item prop="email" style="margin-bottom: 0;">
-                <el-input v-model="formData.email" placeholder="您的邮箱 (选填，不会公开)" prefix-icon="Message" />
-              </el-form-item>
-            </el-col>
-          </el-row>
-          
+        <!-- 评论提交需登录（后端 POST /api/blog/comment 为 Authorize）：
+             无 token 时禁用游客表单并提示登录，不再让匿名提交撞 401 -->
+        <el-alert
+          v-if="!hasToken"
+          type="info"
+          :closable="false"
+          show-icon
+          title="登录后即可发表评论"
+          description="阅读与浏览评论无需登录；发表评论需要先登录，评论将以您的账号名义提交并等待审核。"
+          style="margin-bottom: 15px;"
+        >
+          <template #default>
+            <el-button type="primary" size="small" @click="goLogin">去登录</el-button>
+          </template>
+        </el-alert>
+        <!-- 评论者昵称由后端取登录账号（JWT），不再收集游客昵称/邮箱 -->
+        <el-form ref="formRef" :model="formData" :rules="rules" :disabled="!hasToken">
+
           <el-form-item prop="content" style="margin-bottom: 15px;">
             <el-input
               v-model="formData.content"
               type="textarea"
               :rows="4"
-              placeholder="分享您的真知灼见..."
+              :placeholder="hasToken ? '分享您的真知灼见...' : '登录后即可发表评论'" 
               maxlength="500"
               show-word-limit
               resize="none"
@@ -36,8 +40,8 @@
           </el-form-item>
           
           <div class="editor-footer">
-            <span class="tip">支持基础的 Markdown 语法</span>
-            <el-button type="primary" :loading="submitLoading" @click="onSubmit">发表评论</el-button>
+            <span class="tip">{{ hasToken ? '评论提交后将等待审核' : '阅读评论无需登录' }}</span>
+            <el-button type="primary" :loading="submitLoading" :disabled="!hasToken" @click="onSubmit">发表评论</el-button>
           </div>
         </el-form>
       </div>
@@ -75,8 +79,21 @@
 
 <script setup>
 import { ref, reactive, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getPublicComments, submitPublicComment } from '@/api/portal'
+
+const route = useRoute()
+const router = useRouter()
+
+// 评论提交维持登录评论：无 token 禁用表单并提示登录（阅读评论仍匿名公开）。
+// token 键名与 request.ts / user store 一致；每次进入文章页时重新判定。
+const hasToken = ref(!!localStorage.getItem('token'))
+const refreshHasToken = () => { hasToken.value = !!localStorage.getItem('token') }
+
+const goLogin = () => {
+  router.push(`/login?redirect=${encodeURIComponent(route.fullPath)}`)
+}
 
 // 接收外部传入的 articleId
 const props = defineProps({
@@ -100,16 +117,13 @@ const queryParams = reactive({
   pageSize: 10
 })
 
-// === 提交表单数据 ===
+// === 提交表单数据（后端 CreateCommentCommand 仅 articleId + content，昵称取登录账号） ===
 const formData = reactive({
   articleId: props.articleId,
-  nickName: '',
-  email: '',
   content: ''
 })
 
 const rules = {
-  nickName: [{ required: true, message: '请输入您的称呼', trigger: 'blur' }],
   content: [{ required: true, message: '评论内容不能为空', trigger: 'blur' }]
 }
 
@@ -118,13 +132,10 @@ const fetchComments = async () => {
   loading.value = true
   try {
     const res = await getPublicComments(queryParams)
-    if (res.data && res.data.succeeded) {
-      comments.value = res.data || []
-      total.value = res?.totalCount || 0
-    } else {
-      comments.value = res.data || []
-      total.value = res?.totalCount || 0
-    }
+    // 兼容分页 { data: [...], totalCount } 与嵌套 { data: { data: [...], totalCount } }
+    const payload = res?.data
+    comments.value = Array.isArray(payload) ? payload : (payload?.data || [])
+    total.value = res?.totalCount ?? payload?.totalCount ?? comments.value.length
   } catch (error) {
     console.error('获取评论失败', error)
   } finally {
@@ -134,14 +145,18 @@ const fetchComments = async () => {
 
 // === 提交评论 ===
 const onSubmit = async () => {
+  refreshHasToken()
+  if (!hasToken.value) {
+    ElMessage.warning('请先登录后再发表评论')
+    return
+  }
   if (!formRef.value) return
   await formRef.value.validate(async (valid) => {
     if (valid) {
       submitLoading.value = true
       try {
-        await submitPublicComment(formData)
-        ElMessage.success('评论发布成功！(如果后台设置了审核，将等待博主通过)')
-        // 清空表单内容，保留昵称和邮箱以便下次评论
+        await submitPublicComment({ articleId: formData.articleId, content: formData.content })
+        ElMessage.success('评论已提交，待审核后展示')
         formData.content = ''
         // 刷新列表，看自己的最新评论
         queryParams.pageIndex = 1
@@ -157,11 +172,13 @@ const onSubmit = async () => {
 
 // 初始化加载
 onMounted(() => {
+  refreshHasToken()
   fetchComments()
 })
 
 // 监听 articleId 变化（SPA 内导航到其他文章时）
 watch(() => props.articleId, (newId) => {
+  refreshHasToken()
   formData.articleId = newId
   queryParams.articleId = newId
   queryParams.pageIndex = 1

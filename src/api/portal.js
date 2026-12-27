@@ -16,9 +16,38 @@ export function getPublicArticleDetail(id) {
   return request({ url: `/api/blog/article/${id}`, method: 'get' })
 }
 
-// 获取文章评论列表
+// 评论字段适配：后端 CommentDto 为 reviewerName / createdTime，
+// 门户组件沿用 nickName / createTime，在此统一映射，组件无需改字段名。
+function normalizeComment(item) {
+  if (!item || typeof item !== 'object') return item
+  return {
+    ...item,
+    nickName: item.nickName ?? item.reviewerName ?? '',
+    createTime: item.createTime ?? item.createdTime ?? null,
+  }
+}
+
+// 兼容分页 { data: [...], totalCount } 与嵌套 { data: { data: [...], totalCount } }
+// 以及最新评论的 Result<List> { data: [...] } 三种包裹，统一把数组内元素做字段映射。
+function normalizeCommentResponse(res) {
+  if (Array.isArray(res?.data)) {
+    return { ...res, data: res.data.map(normalizeComment) }
+  }
+  if (Array.isArray(res?.data?.data)) {
+    return { ...res, data: { ...res.data, data: res.data.data.map(normalizeComment) } }
+  }
+  return res
+}
+
+// 获取文章评论列表（匿名公开接口，服务端强制仅已审核 Approved）
+// 注意：不要改回 /api/blog/comment/page，那是后台审核分页（Authorize，匿名 401）。
 export function getPublicComments(params) {
-  return request({ url: '/api/blog/comment/page', method: 'get', params })
+  const { articleId, ...rest } = params || {}
+  return request({
+    url: `/api/blog/comment/article/${encodeURIComponent(articleId)}`,
+    method: 'get',
+    params: rest,
+  }).then(normalizeCommentResponse)
 }
 
 // 提交评论
@@ -51,9 +80,14 @@ export function getBlogSearch(params) {
   return request({ url: '/api/blog/search', method: 'get', params })
 }
 
-// 获取最新评论 (复用 page 端点)
+// 获取最新评论（匿名公开接口，仅已审核；后端参数名为 count，返回 Result<List<CommentDto>>）
+// 注意：不要改回 /api/blog/comment/page，那是后台审核分页（Authorize，匿名 401）。
 export function getLatestComments(limit = 5) {
-  return request({ url: '/api/blog/comment/page', method: 'get', params: { pageIndex: 1, pageSize: limit, status: 'Approved' } })
+  return request({
+    url: '/api/blog/article/latest-comments',
+    method: 'get',
+    params: { count: limit },
+  }).then(normalizeCommentResponse)
 }
 
 // 获取随机推荐文章

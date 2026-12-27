@@ -14,6 +14,27 @@ type ApiClient = Omit<AxiosInstance, 'get' | 'post' | 'put' | 'delete'> & {
   delete<T = any>(url: string, config?: AxiosRequestConfig): Promise<T>;
 };
 
+// Portal 前台公开路径（与 permission.ts 的 isPublicPortal 保持一致；
+// 此处单独一份，避免 request -> permission -> store 的循环依赖）。
+// 公开页上出现 401（匿名访问、或本地存有过期 token）时只降级：
+// 不跳登录、不清 token、不弹“登录过期”，由调用方空态兜底；后台仍走原逻辑。
+const isPublicPortalPath = (path: string): boolean => {
+  if (path === '/') return true;
+  if (path.startsWith('/article/')) return true;
+  if (path.startsWith('/search')) return true;
+  if (path === '/archives') return true;
+  if (path === '/tags') return true;
+  if (path === '/friend') return true;
+  if (path === '/wall') return true;
+  if (path === '/record') return true;
+  if (path === '/about') return true;
+  if (path === '/fishpond') return true;
+  if (path === '/milestone') return true;
+  if (path.startsWith('/page/')) return true;
+  if (path === '/album' || path.startsWith('/album/')) return true;
+  return false;
+};
+
 const api = axios.create({
     baseURL: import.meta.env.VITE_APP_BASE_API || '',
   timeout: 15000
@@ -42,7 +63,11 @@ api.interceptors.response.use(
   (error) => {
     const status = error.response?.status;
     
-    if (status === 401) {
+    if (status === 401 && isPublicPortalPath(router.currentRoute.value.path)) {
+      // 公开门户页 401 只降级：不跳登录、不清 token、不弹提示，
+      // 避免任一公开接口异常就把匿名读者整页踢到登录页；调用方以空态兜底。
+      console.warn('[request] 公开页接口返回 401，已降级处理：', error.config?.url);
+    } else if (status === 401) {
       // 🌟 核心升级 1：动态引入 Store，避免由于 Axios 和 Pinia 初始化时序问题导致的“循环依赖”报错
       import('@/store/modules/user').then(({ useUserStore }) => {
         const userStore = useUserStore();
