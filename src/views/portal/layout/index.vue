@@ -11,6 +11,9 @@
       </router-view>
     </main>
 
+    <!-- 页脚趴边动物：原创 SVG 装饰，异步懒加载（见 FooterAnimals.vue） -->
+    <FooterAnimals />
+
     <footer class="portal-footer">
       <div class="footer-inner">
         <!-- 运行时间 + ICP备案号 -->
@@ -68,11 +71,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onUnmounted } from 'vue';
+import { defineAsyncComponent, ref, onUnmounted } from 'vue';
 import PortalHeader from './Header.vue';
 import SearchPalette from './SearchPalette.vue';
 import { isDark, initTheme, disposeTheme } from './theme';
 import { useSiteStore } from '@/store/modules/site';
+
+// 趴边动物单独分包、异步加载，不阻塞门户首屏；组件内再以
+// IntersectionObserver 接近页脚时才渲染 SVG。
+const FooterAnimals = defineAsyncComponent(() => import('./FooterAnimals.vue'));
 
 const siteStore = useSiteStore();
 const paletteRef = ref<InstanceType<typeof SearchPalette> | null>(null);
@@ -143,7 +150,8 @@ onUnmounted(disposeTheme);
   color: var(--portal-text-muted);
   font-size: 14px;
   border-top: 1px solid var(--portal-border);
-  margin-top: 40px;
+  /* 上间距由趴边动物条承担（动物头在上、爪子垂过这条 border-top） */
+  margin-top: 0;
   transition: border-color .25s ease, color .25s ease;
 }
 .footer-inner {
